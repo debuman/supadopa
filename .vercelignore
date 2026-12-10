@@ -1,0 +1,7 @@
+.env*
+.seed-session/
+supabase/
+scripts/
+.git/
+node_modules/
+dist/
