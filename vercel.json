@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/",
       "has": [
         {
           "type": "host",
@@ -18,7 +18,7 @@
           "value": "mine"
         }
       ],
-      "destination": "https://supadopa-app.vercel.app/:path*",
+      "destination": "https://supadopa-app.vercel.app/",
       "permanent": false
     }
   ]
