@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 export type Item = (typeof catalog)[number] & {
   user_id?: string;
   semantic_rank?: number | null;
+  match_reason?: string;
   keyword_rank?: number | null;
 };
 export const examples: Item[] = catalog;

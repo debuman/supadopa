@@ -41,7 +41,7 @@ export default function App() {
   const [saving, setSaving] = useState(false),
     [filter, setFilter] = useState(0),
     [detail, setDetail] = useState<Item | null>(null);
-  const vault = useVault(live, query, weight);
+  const vault = useVault(live, query, weight, types[filter]);
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -75,9 +75,6 @@ export default function App() {
     window.addEventListener("paste", paste);
     return () => window.removeEventListener("paste", paste);
   }, [attach]);
-  const visible = vault.items.filter(
-    (i) => !filter || i.item_type === types[filter],
-  );
   async function capture() {
     if ((!draft.trim() && !file) || saving) return;
     setSaving(true);
@@ -305,6 +302,18 @@ export default function App() {
                 </button>
               ))}
             </div>
+            {supabase && (
+              <details className="search-tips">
+                <summary>Search tips</summary>
+                <p>
+                  Use <code>php2 vul</code> for word beginnings,{" "}
+                  <code>"connection pool"</code> for a phrase,
+                  <code> -draft</code> to exclude a word, or{" "}
+                  <code>#architecture</code> for an exact tag. Keyword and
+                  hybrid search also check source URLs and common misspellings.
+                </p>
+              </details>
+            )}
             <div className="weight">
               <SlidersHorizontal size={13} />
               <span>Keyword (FTS)</span>
@@ -361,16 +370,17 @@ export default function App() {
             ))}
           </div>
           <div className="cards">
-            {visible.map((item) => (
+            {vault.items.map((item) => (
               <Card
                 key={item.id}
                 item={item}
+                query={query}
                 flash={vault.flash === item.id}
                 open={() => setDetail(item)}
               />
             ))}
           </div>
-          {!visible.length && (
+          {!vault.items.length && (
             <div className="empty">
               <Box />
               <h3>

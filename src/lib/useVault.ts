@@ -3,7 +3,12 @@ import type { Session } from "@supabase/supabase-js";
 import { columns, examples, type Item } from "./items";
 import { supabase, ensureSession } from "./supabase";
 
-export function useVault(live: boolean, query: string, weight: number) {
+export function useVault(
+  live: boolean,
+  query: string,
+  weight: number,
+  type: string,
+) {
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState("");
   const [version, refresh] = useState(0);
@@ -21,6 +26,7 @@ export function useVault(live: boolean, query: string, weight: number) {
     live ? "" : user,
     query.trim(),
     query.trim() ? weight : 0,
+    type,
   ]);
   const fail = useCallback(
     (e: unknown) =>
@@ -64,6 +70,7 @@ export function useVault(live: boolean, query: string, weight: number) {
   }, [live, user]);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     if (!supabase || (!live && !user)) return;
     const timer = setTimeout(
       async () => {
@@ -74,9 +81,12 @@ export function useVault(live: boolean, query: string, weight: number) {
             ms: number | null = null;
           if (query.trim()) {
             await ensureSession();
+            if (!active) return;
             const { data, error } = await db.functions.invoke("search-items", {
+              signal: controller.signal,
               body: {
                 query: query.trim(),
+                item_type: type || null,
                 only_public: live,
                 semantic_weight: weight / 100,
                 full_text_weight: 1 - weight / 100,
@@ -90,10 +100,12 @@ export function useVault(live: boolean, query: string, weight: number) {
               .from("items")
               .select(columns)
               .eq("is_public", live);
+            if (type) request = request.eq("item_type", type);
             if (!live) request = request.eq("user_id", user!);
             const { data, error } = await request
               .order("created_at", { ascending: false })
-              .limit(100);
+              .limit(100)
+              .abortSignal(controller.signal);
             if (error) throw error;
             items = data as Item[];
           }
@@ -114,8 +126,9 @@ export function useVault(live: boolean, query: string, weight: number) {
     return () => {
       clearTimeout(timer);
       active = false;
+      controller.abort();
     };
-  }, [key, query, live, user, weight, version, fail]);
+  }, [key, query, live, user, weight, type, version, fail]);
 
   async function index(id: string) {
     try {
@@ -178,6 +191,7 @@ export function useVault(live: boolean, query: string, weight: number) {
   const sample = !supabase && live;
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const sampleItems = examples
+    .filter((item) => !type || item.item_type === type)
     .map((item) => {
       const text = [item.title, item.summary, item.content, ...item.tags]
         .join(" ")
@@ -194,6 +208,7 @@ export function useVault(live: boolean, query: string, weight: number) {
     items: [
       ...pending.filter(
         (p) =>
+          (!type || p.item_type === type) &&
           p.owner === user &&
           p.is_public === live &&
           !query &&
