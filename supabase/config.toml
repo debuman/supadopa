@@ -1,0 +1,10 @@
+project_id = "supadupa"
+
+[auth]
+enable_anonymous_sign_ins = true
+
+[functions.ingest-item]
+verify_jwt = false
+
+[functions.search-items]
+verify_jwt = false
