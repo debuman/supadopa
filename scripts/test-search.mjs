@@ -260,7 +260,17 @@ try {
       const res = await db.functions.invoke("ingest-item", {
         body: { item_id: id, curated: true },
       });
-      assert.ifError(res.error);
+      if (res.error) {
+        const response = res.error.context;
+        throw Error(
+          "Indexing fixture " +
+            key +
+            " failed: " +
+            (response?.status ?? "network") +
+            " " +
+            ((await response?.text?.()) ?? ""),
+        );
+      }
     }
   }
   // The URL must be found even when 26 stronger note titles fill the first page.
