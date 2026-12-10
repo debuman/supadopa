@@ -1,0 +1,187 @@
+// Integration suite. All fixture rows are private and removed in finally.
+import assert from "node:assert/strict";
+import { createClient } from "@supabase/supabase-js";
+
+function client() {
+  return createClient(
+    process.env.VITE_SUPABASE_URL,
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+}
+const db = client(),
+  other = client();
+const fixtures = [
+  [
+    "analysis",
+    "PHP2Shell Vulnerability Analysis",
+    "A technical review of a software release.",
+    ["audit", "research"],
+    "note",
+  ],
+  [
+    "route",
+    "From request to Postgres",
+    "How traffic gets through the API gateway and connection pool into the database.",
+    ["architecture", "routing"],
+    "image",
+  ],
+  [
+    "guide",
+    "Choosing connection pools",
+    "Use a pool to reuse connections.",
+    ["pooling"],
+    "url",
+  ],
+  [
+    "dog",
+    "Golden retriever in a meadow",
+    "A friendly dog playing in green grass.",
+    ["pet"],
+    "image",
+  ],
+  [
+    "tag",
+    "Release checklist",
+    "Review the release with the team.",
+    ["verification"],
+    "note",
+  ],
+  ["draft", "Invisible draft", "Still being indexed.", ["testing"], "note"],
+];
+const ids = new Map();
+const cases = [];
+function test(name, query, opts, check) {
+  cases.push({ name, query, opts, check });
+}
+const first = (key) => (rows) => assert.equal(rows[0]?.id, ids.get(key));
+const none = (rows) => assert.equal(rows.length, 0);
+const kw = { semantic_weight: 0, full_text_weight: 1 };
+test(
+  "complete title",
+  "PHP2Shell Vulnerability Analysis",
+  {},
+  first("analysis"),
+);
+test("uppercase prefix", "VUL", kw, first("analysis"));
+test("long prefix", "vulnerabili", kw, first("analysis"));
+test("multiple prefixes", "php2 vul ana", kw, first("analysis"));
+test("reordered prefixes", "ana php2", kw, first("analysis"));
+test("misspelled title word", "vulnerabilty", kw, first("analysis"));
+test("typo plus correct word", "vulnerabilty analysis", kw, first("analysis"));
+test("tag prefix", "verific", kw, first("tag"));
+test("explicit tag", "#verification", {}, first("tag"));
+test("explicit tag excludes title-only matches", "#meadow", {}, none);
+test("source hostname", "reference.example.org", kw, first("guide"));
+test("source path", "pool-settings", kw, first("guide"));
+test("OCR text", "diagram legend", kw, first("route"));
+test(
+  "semantic paraphrase",
+  "how traffic gets routed to postgres",
+  { semantic_weight: 1, full_text_weight: 0 },
+  first("route"),
+);
+test("phrase matches order", '"vulnerability analysis"', {}, first("analysis"));
+test("reversed phrase", '"analysis vulnerability"', {}, none);
+test(
+  "exclusion honored by semantic branch",
+  "golden retriever -meadow",
+  {},
+  none,
+);
+test("OR includes both", "php2shell OR meadow", kw, (rows) =>
+  assert.deepEqual(
+    new Set(rows.map((r) => r.id)),
+    new Set([ids.get("analysis"), ids.get("dog")]),
+  ),
+);
+test(
+  "type allows match",
+  "connection",
+  { ...kw, item_type: "url" },
+  first("guide"),
+);
+test("type removes all matches", "vulnerability", { item_type: "image" }, none);
+test("unrelated animal", "cat", {}, none);
+test("unknown identifier", "qzxwbyrj", {}, none);
+test("processing rows hidden", "Invisible draft", kw, none);
+test(
+  "other guest cannot search fixtures",
+  "vulnerability",
+  { other: true },
+  none,
+);
+test(
+  "private rows absent on live board",
+  "vulnerability",
+  { only_public: true },
+  (rows) => assert.ok(!rows.some((r) => [...ids.values()].includes(r.id))),
+);
+test("only punctuation", "!!!", {}, none);
+let passed = 0;
+try {
+  const owner = await db.auth.signInAnonymously(),
+    guest = await other.auth.signInAnonymously();
+  assert.ifError(owner.error);
+  assert.ifError(guest.error);
+  for (const [key, title, summary, tags, item_type] of fixtures) {
+    const id = crypto.randomUUID();
+    ids.set(key, id);
+    const { error } = await db
+      .from("items")
+      .insert({
+        id,
+        user_id: owner.data.user.id,
+        title,
+        summary,
+        tags,
+        item_type,
+        content:
+          key === "route" ? "Diagram legend: gateway, pool, database." : null,
+        source_url:
+          key === "guide"
+            ? "https://reference.example.org/docs/pool-settings"
+            : null,
+      });
+    assert.ifError(error);
+    if (key !== "draft") {
+      const res = await db.functions.invoke("ingest-item", {
+        body: { item_id: id, curated: true },
+      });
+      assert.ifError(res.error);
+    }
+  }
+  for (const { name, query, opts, check } of cases) {
+    const { other: useOther, ...body } = opts;
+    const { data, error } = await (useOther ? other : db).functions.invoke(
+      "search-items",
+      {
+        body: {
+          query,
+          only_public: false,
+          semantic_weight: 0.5,
+          full_text_weight: 0.5,
+          ...body,
+        },
+      },
+    );
+    assert.ifError(error);
+    try {
+      check(data.results);
+      passed++;
+      console.log("PASS", name);
+    } catch {
+      console.error("FAIL", name);
+    }
+  }
+  console.log(passed + "/" + cases.length + " passed");
+  if (passed !== cases.length) process.exitCode = 1;
+} finally {
+  if (ids.size) {
+    const { error } = await db
+      .from("items")
+      .delete()
+      .in("id", [...ids.values()]);
+    assert.ifError(error);
+  }
+}
