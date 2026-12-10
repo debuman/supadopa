@@ -1,7 +1,8 @@
 import { useEffect,useRef,useState } from 'react'
-import {Activity,ArrowRight,Box,ChevronRight,Database,FileText,Globe2,Grid2X2,Layers3,LockKeyhole,Paperclip,Plus,Search,SlidersHorizontal,Sparkles,X,Zap} from 'lucide-react'
+import {Activity,ArrowRight,Box,ChevronRight,Database,FileText,Globe2,Grid2X2,Layers3,LockKeyhole,Paperclip,QrCode,Plus,Search,SlidersHorizontal,Sparkles,X,Zap} from 'lucide-react'
 import {useVault} from './lib/useVault'
 import {supabase} from './lib/supabase'
+import {Share} from './Share'
 import {Detail} from './Detail'
 import {Card} from './Card'
 import {MemoryField} from './MemoryField'
@@ -10,6 +11,7 @@ import type {Item} from './lib/items'
 const filters=['All memories','Links','Notes','Images']
 const types=['','url','note','image']
 export default function App(){
+  const [share,setShare]=useState(false)
   const [live,setLive]=useState(new URLSearchParams(location.search).get('board')!=='mine')
   const [query,setQuery]=useState(''),[weight,setWeight]=useState(50),[draft,setDraft]=useState('')
   const [saving,setSaving]=useState(false),[filter,setFilter]=useState(0),[detail,setDetail]=useState<Item|null>(null)
@@ -45,6 +47,7 @@ export default function App(){
   return <><header><div className="top wrap"><a href="?board=live" className="brand"><img src="/favicon.svg" width="33" height="33" alt=""/>Recall</a><span className="navline"/>
     <nav aria-label="Vault"><button className={live?'active':''} onClick={()=>switchBoard(true)}><Globe2/>Live Demo Board</button><button className={!live?'active':''} onClick={()=>switchBoard(false)}><LockKeyhole/>My Vault</button></nav>
     <div className="account"><i className="dot"/>{supabase?(vault.session?.user.is_anonymous===false?'Signed in':'Guest Session'):'Sample session'}</div>
+    <button className="header-btn" onClick={()=>setShare(true)}><QrCode/>Share QR</button>
   </div></header>
   <main className="wrap"><div className="crumb"><Layers3 size={13}/>Workspace <ChevronRight size={12}/> <strong>{live?'Live Demo Board':'My Vault'}</strong></div>
   <section className="hero"><div><div className="eyebrow"><span className="signal"/> {live?'PUBLIC WORKSPACE':'PRIVATE WORKSPACE'}</div><h1>Memory vault<span>.</span></h1>
@@ -65,6 +68,7 @@ export default function App(){
     <div className="cards">{visible.map(item=><Card key={item.id} item={item} flash={vault.flash===item.id} open={()=>setDetail(item)}/>)}</div>
     {!visible.length&&<div className="empty"><Box/><h3>{vault.busy?'Searching the vault…':query?'No matching memories':'No memories here yet'}</h3><p>{query?'Try another query or change the type filter.':'Capture a memory to get started.'}</p></div>}
   </section><footer><span><Zap size={13}/>Powered by Supabase</span><span><Database size={13}/>pgvector + Postgres FTS</span></footer></main>
+  {share&&<Share close={()=>setShare(false)}/>}
   {detail&&<Detail item={vault.items.find(i=>i.id===detail.id)??detail} close={()=>setDetail(null)} open={setDetail}/>}
   </>
 }
