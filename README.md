@@ -47,3 +47,11 @@ Run `npm run test:search` with a configured Supabase URL and publishable key. It
 Characters, works and landmarks with clear identifying evidence receive searchable context alongside their original captions. For recognized screen works this can include canonical title, medium, production country and genres. Conversational recall accepts questions such as “Help me find an American TV show I watched.” The UI shows the interpreted search subject and context behind matching cards. Quotes, explicit tags, OR and exclusions keep their usual search syntax. The stored television tag also matches `tv` without an AI call.
 
 For a context index upgrade, deploy the migrations and Edge Functions. The maintenance-only `backfill-search-context` function takes a POST with `x-maintenance-token` matching the server-side `CONTEXT_BACKFILL_TOKEN`. Repeat until `empty` is true and remove the temporary secret. It works in bounded batches and returns counts only.
+
+## Document capture
+
+Choose **Attach file** or drop a PDF, TXT, Markdown, CSV, TSV, JSON, or LOG file into Quick capture. Each file may be up to 5 MiB. Text files support UTF-8 and BOM-marked UTF-16. Recall indexes embedded PDF text and uses the configured vision provider for pages without a text layer. Unlock encrypted PDFs first.
+
+The **Documents** tab filters search results. A document keeps its original filename as its title. Open a card to read the extracted text or download the original bytes. Original documents use a private Storage bucket. Other visitors can read an original only while its matching memory is public.
+
+The search index covers up to 60,000 document characters, the first 60 PDF pages, and up to eight pages requiring OCR. The detail view reports partial indexing. Run `npm run test:documents` to exercise extraction, keyword search, downloads, error handling and Storage permissions on temporary files. Set `TEST_SCAN_PDF` to an image-only PDF containing the word “blueprint” to include an OCR check.
