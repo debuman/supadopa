@@ -16,6 +16,7 @@ export function useVault(
   const [snapshot, store] = useState<{
     key: string;
     items: Item[];
+    interpreted: string | null;
     ms: number | null;
   } | null>(null);
   const [pending, setPending] = useState<(Item & { owner: string })[]>([]);
@@ -77,6 +78,7 @@ export function useVault(
         setBusy(true);
         try {
           const db = supabase!;
+          let interpreted: string | null = null;
           let items: Item[],
             ms: number | null = null;
           if (query.trim()) {
@@ -94,6 +96,7 @@ export function useVault(
             });
             if (error) throw error;
             items = data.results;
+            interpreted = data.interpreted_query ?? null;
             ms = data.latency_ms;
           } else {
             let request = db
@@ -110,7 +113,7 @@ export function useVault(
             items = data as Item[];
           }
           if (active) {
-            store({ key, items, ms });
+            store({ key, items, ms, interpreted });
             setPending((old) =>
               old.filter((p) => !items.some((i) => i.id === p.id)),
             );
@@ -217,6 +220,7 @@ export function useVault(
       ...items,
     ],
     ms: current?.ms ?? null,
+    interpreted: current?.interpreted ?? null,
     error,
     setError,
     fail,

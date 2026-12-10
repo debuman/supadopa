@@ -279,7 +279,7 @@ export default function App() {
               <Search size={16} />
               <input
                 aria-label="Search memories"
-                placeholder="Search by keyword or vague memory…"
+                placeholder="Search by keyword or ask what you remember…"
                 maxLength={1000}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -357,6 +357,11 @@ export default function App() {
                     : "Realtime feed"}
             </small>
           </div>
+          {vault.interpreted && (
+            <p className="search-interpretation" role="status">
+              Searching for <strong>{vault.interpreted}</strong>
+            </p>
+          )}
           <div className="tabs">
             {filters.map((f, i) => (
               <button
@@ -374,7 +379,7 @@ export default function App() {
               <Card
                 key={item.id}
                 item={item}
-                query={query}
+                query={vault.interpreted ?? query}
                 flash={vault.flash === item.id}
                 open={() => setDetail(item)}
               />

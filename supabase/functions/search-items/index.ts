@@ -1,5 +1,6 @@
 import { ApiError, endpoint } from "../_shared/api.ts";
 import { generateEmbedding } from "../_shared/embedding.ts";
+import { interpret } from "./intent.ts";
 Deno.serve(
   endpoint(async (body, db) => {
     const start = performance.now();
@@ -24,16 +25,21 @@ Deno.serve(
       !(semantic_weight || full_text_weight)
     )
       throw new ApiError(400, "Invalid search parameters");
+    const interpreted = await interpret(query);
     const { data, error } = await db.rpc("hybrid_search", {
-      query_text: query,
+      query_text: interpreted,
       query_embedding:
-        semantic_weight === 0 ? null : await generateEmbedding(query),
+        semantic_weight === 0 ? null : await generateEmbedding(interpreted),
       filter_type: item_type,
       semantic_weight,
       full_text_weight,
       only_public,
     });
     if (error) throw error;
-    return { latency_ms: Math.round(performance.now() - start), results: data };
+    return {
+      latency_ms: Math.round(performance.now() - start),
+      results: data,
+      interpreted_query: interpreted !== query ? interpreted : null,
+    };
   }),
 );
