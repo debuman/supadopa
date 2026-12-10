@@ -5,7 +5,6 @@ import { supabase } from "./lib/supabase";
 
 export function DocumentDownload({ item }: { item: Item }) {
   const [meta, setMeta] = useState<{
-    user_id: string;
     document_name: string;
     index_note: string | null;
   } | null>(null);
@@ -15,7 +14,7 @@ export function DocumentDownload({ item }: { item: Item }) {
     let active = true;
     void supabase
       ?.from("items")
-      .select("user_id,document_name,index_note")
+      .select("document_name,index_note")
       .eq("id", item.id)
       .single()
       .then(({ data, error }) => {
@@ -33,9 +32,10 @@ export function DocumentDownload({ item }: { item: Item }) {
     setBusy(true);
     setError("");
     try {
-      const { data, error } = await supabase.storage
-        .from("documents")
-        .download(meta.user_id + "/" + item.id);
+      const { data, error } = await supabase.functions.invoke(
+        "download-document",
+        { body: { item_id: item.id } },
+      );
       if (error) throw error;
       const url = URL.createObjectURL(data),
         a = document.createElement("a");

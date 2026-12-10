@@ -59,15 +59,13 @@ async function upload(name, bytes) {
   paths.push(path);
   assert.ifError(
     (
-      await db
-        .from("items")
-        .insert({
-          id,
-          user_id: uid,
-          item_type: "document",
-          document_name: name,
-          title: name,
-        })
+      await db.from("items").insert({
+        id,
+        user_id: uid,
+        item_type: "document",
+        document_name: name,
+        title: name,
+      })
     ).error,
   );
   ids.push(id);
@@ -155,7 +153,9 @@ try {
     });
     assert.ifError(found.error);
     assert.ok(found.data.results.some((r) => r.id === id));
-    const original = await db.storage.from("documents").download(path);
+    const original = await db.functions.invoke("download-document", {
+      body: { item_id: id },
+    });
     assert.ifError(original.error);
     assert.deepEqual(Buffer.from(await original.data.arrayBuffer()), bytes);
     assert.ok((await guest.storage.from("documents").download(path)).error);
@@ -181,11 +181,26 @@ try {
   assert.ifError(
     (await db.from("items").update({ is_public: true }).eq("id", id)).error,
   );
-  assert.ifError((await guest.storage.from("documents").download(path)).error);
+  assert.ok((await guest.storage.from("documents").download(path)).error);
+  assert.ifError(
+    (
+      await guest.functions.invoke("download-document", {
+        body: { item_id: id },
+      })
+    ).error,
+  );
   assert.ifError(
     (await db.from("items").update({ is_public: false }).eq("id", id)).error,
   );
   assert.ok((await guest.storage.from("documents").download(path)).error);
+  assert.equal(
+    (
+      await guest.functions.invoke("download-document", {
+        body: { item_id: id },
+      })
+    ).error?.context?.status,
+    404,
+  );
   console.log("PASS original access follows board visibility");
 } finally {
   if (paths.length)

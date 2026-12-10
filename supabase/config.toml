@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.backfill-search-context]
 verify_jwt = false
+
+[functions.download-document]
+verify_jwt = false

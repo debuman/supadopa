@@ -53,7 +53,12 @@ export function endpoint(
       const data = await request.json().catch(() => null);
       if (!data || typeof data !== "object" || Array.isArray(data))
         throw new ApiError(400, "Expected JSON object");
-      return respond(await handler(data, db, user));
+      const result = await handler(data, db, user);
+      if (result instanceof Response) {
+        result.headers.set("Access-Control-Allow-Origin", "*");
+        return result;
+      }
+      return respond(result);
     } catch (err) {
       if (err instanceof ApiError)
         return respond({ error: err.message }, err.status);
