@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import {Activity,ArrowRight,Box,ChevronRight,Database,FileText,Globe2,Grid2X2,Layers3,LockKeyhole,Plus,Search,SlidersHorizontal,Sparkles,X,Zap} from 'lucide-react'
+import { useEffect,useRef,useState } from 'react'
+import {Activity,ArrowRight,Box,ChevronRight,Database,FileText,Globe2,Grid2X2,Layers3,LockKeyhole,Paperclip,Plus,Search,SlidersHorizontal,Sparkles,X,Zap} from 'lucide-react'
 import {useVault} from './lib/useVault'
 import {supabase} from './lib/supabase'
 import {Card} from './Card'
@@ -13,14 +13,34 @@ export default function App(){
   const [query,setQuery]=useState(''),[weight,setWeight]=useState(50),[draft,setDraft]=useState('')
   const [saving,setSaving]=useState(false),[filter,setFilter]=useState(0),[detail,setDetail]=useState<Item|null>(null)
   const vault=useVault(live,query,weight)
+  const [file,setFile]=useState<File|null>(null)
+  const [dragging,setDragging]=useState(false)
+  const picker=useRef<HTMLInputElement>(null)
+  const report=vault.setError
+  function attach(value?:File|null){
+    if(!value) return
+    if(!['image/png','image/jpeg','image/webp'].includes(value.type)||value.size>5*1024*1024){
+      report('Choose a PNG, JPEG, or WebP image up to 5 MB.');return
+    }
+    report('');setFile(value)
+  }
+  useEffect(()=>{
+    function paste(e:ClipboardEvent){
+      if(document.querySelector('dialog[open]')) return
+      const value=Array.from(e.clipboardData?.items??[]).find(i=>i.type.startsWith('image/'))?.getAsFile()
+      if(value){e.preventDefault();attach(value)}
+    }
+    window.addEventListener('paste',paste)
+    return ()=>window.removeEventListener('paste',paste)
+  },[report])
   const visible=vault.items.filter(i=>!filter||i.item_type===types[filter])
   async function capture(){
-    if(!draft.trim()||saving) return
+    if((!draft.trim()&&!file)||saving) return
     setSaving(true);vault.setError('')
-    try{await vault.capture(draft.trim());setDraft('');setQuery('');setFilter(0)}
+    try{await vault.capture(draft.trim(),file);setFile(null);setDraft('');setQuery('');setFilter(0)}
     catch(e){vault.fail(e)}finally{setSaving(false)}
   }
-  function switchBoard(value:boolean){setLive(value);setQuery('');setFilter(0);setDetail(null);vault.setError('')}
+  function switchBoard(value:boolean){setFile(null);setDraft('');setLive(value);setQuery('');setFilter(0);setDetail(null);vault.setError('')}
   return <><header><div className="top wrap"><a href="?board=live" className="brand"><img src="/favicon.svg" width="33" height="33" alt=""/>Recall</a><span className="navline"/>
     <nav aria-label="Vault"><button className={live?'active':''} onClick={()=>switchBoard(true)}><Globe2/>Live Demo Board</button><button className={!live?'active':''} onClick={()=>switchBoard(false)}><LockKeyhole/>My Vault</button></nav>
     <div className="account"><i className="dot"/>{supabase?(vault.session?.user.is_anonymous===false?'Signed in':'Guest Session'):'Sample session'}</div>
@@ -28,9 +48,11 @@ export default function App(){
   <main className="wrap"><div className="crumb"><Layers3 size={13}/>Workspace <ChevronRight size={12}/> <strong>{live?'Live Demo Board':'My Vault'}</strong></div>
   <section className="hero"><div><div className="eyebrow"><span className="signal"/> {live?'PUBLIC WORKSPACE':'PRIVATE WORKSPACE'}</div><h1>Memory vault<span>.</span></h1>
     <p>Capture links, notes, and screenshots. Find them by vague memory.</p></div><div className="field-panel"><MemoryField/></div></section>
-  <div className="tools"><section className="panel capture"><div className="panel-title"><span className="iconbox"><Plus/></span><h2>Quick capture</h2><kbd>⌘ / Ctrl ↵</kbd></div>
-    <div className="entry"><textarea aria-label="Memory to capture" maxLength={12000} placeholder="Drop a link or write a note…" value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();void capture()}}}/></div>
-    <div className="capture-foot"><span className="capture-type"><FileText size={14}/>{/^https?:\/\//i.test(draft)?'URL':'NOTE'}</span><button className="primary" onClick={capture} disabled={!draft.trim()||saving}>{saving?'Saving…':'Capture'}<ArrowRight size={15}/></button></div>
+  <div className="tools"><section className={'panel capture '+(dragging?'dragging':'')} onDragOver={e=>{e.preventDefault();setDragging(true)}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);attach(e.dataTransfer.files[0])}}><div className="panel-title"><span className="iconbox"><Plus/></span><h2>Quick capture</h2><kbd>⌘ / Ctrl ↵</kbd></div>
+    <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={e=>{attach(e.target.files?.[0]);e.target.value=''}}/>
+    {file&&<div className="attachment">{file.name}<button aria-label="Remove attachment" onClick={()=>setFile(null)}><X size={13}/></button></div>}
+    <div className="entry"><textarea aria-label="Memory to capture" maxLength={12000} placeholder="Drop a link, write a note, or paste an image…" value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();void capture()}}}/></div>
+    <div className="capture-foot"><span className="capture-type"><button title="Attach screenshot" aria-label="Attach screenshot" onClick={()=>picker.current?.click()}><Paperclip size={15}/></button><FileText size={13}/>{file?'IMAGE':/^https?:\/\//i.test(draft)?'URL':'NOTE'}</span><button className="primary" onClick={capture} disabled={(!draft.trim()&&!file)||saving}>{saving?'Saving…':'Capture'}<ArrowRight size={15}/></button></div>
   </section><section className="panel search"><div className="panel-title"><span className="iconbox accent"><Search/></span><h2>Hybrid search</h2><span className="engine">RRF</span></div>
     <label className="searchbox"><Search size={16}/><input aria-label="Search memories" placeholder="Search by keyword or vague memory…" maxLength={1000} value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label="Clear search" onClick={()=>setQuery('')}><X size={14}/></button>}</label>
     <div className="queries">{[['Postgres routing','how traffic gets routed to postgres'],['HNSW','HNSW'],['JWT vs API key','JWT vs API key security']].map(([label,q])=><button key={q} onClick={()=>setQuery(q)}><Sparkles size={10}/>{label}</button>)}</div>
