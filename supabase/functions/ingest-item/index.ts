@@ -1,6 +1,6 @@
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { endpoint, ApiError } from "../_shared/api.ts";
-import { generateEmbedding } from "../_shared/embedding.ts";
+import { contextualize, embedMemory } from "../_shared/search-context.ts";
 import { describe, readArticle, type ImageData } from "./extract.ts";
 
 Deno.serve(
@@ -56,7 +56,12 @@ Deno.serve(
                 tags: item.tags,
                 ocr: "",
               }
-            : await describe(content, image);
+            : await describe(
+                image
+                  ? [item.title, content].filter(Boolean).join("\n")
+                  : content,
+                image,
+              );
       } catch (err) {
         if (image) throw err;
         description = {
@@ -68,9 +73,10 @@ Deno.serve(
       }
       const { title, summary, tags, ocr } = description;
       if (image) content = [content, ocr].filter(Boolean).join("\n");
-      const embedding = await generateEmbedding(
-        [title, summary, tags.join(", "), content.slice(0, 1500)].join("\n"),
-      );
+      const memory = { title, summary, tags, content };
+      // A provider outage must not prevent basic capture and text retrieval.
+      const search_context = await contextualize(memory).catch(() => null);
+      const embedding = await embedMemory(memory, search_context);
       const { error: updateError } = await db
         .from("items")
         .update({
@@ -80,6 +86,7 @@ Deno.serve(
           tags_text: tags.join(" "),
           content,
           embedding,
+          search_context,
           status: "ready",
         })
         .eq("id", item_id)

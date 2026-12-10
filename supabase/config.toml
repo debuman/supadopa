@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.search-items]
 verify_jwt = false
+
+[functions.backfill-search-context]
+verify_jwt = false
