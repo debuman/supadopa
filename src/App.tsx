@@ -1,5 +1,5 @@
 import { useEffect,useRef,useState } from 'react'
-import {Activity,ArrowRight,Box,ChevronRight,Database,FileText,Globe2,Grid2X2,Layers3,LockKeyhole,Paperclip,QrCode,Plus,Search,SlidersHorizontal,Sparkles,X,Zap} from 'lucide-react'
+import {Activity,ArrowRight,Box,ChevronRight,Database,FileText,Globe2,Grid2X2,Layers3,LogIn,LockKeyhole,Paperclip,QrCode,Plus,Search,SlidersHorizontal,Sparkles,X,Zap} from 'lucide-react'
 import {useVault} from './lib/useVault'
 import {supabase} from './lib/supabase'
 import {Share} from './Share'
@@ -43,10 +43,16 @@ export default function App(){
     try{await vault.capture(draft.trim(),file);setFile(null);setDraft('');setQuery('');setFilter(0)}
     catch(e){vault.fail(e)}finally{setSaving(false)}
   }
+  async function github(){
+    if(!supabase){vault.setError('Connect Supabase to sign in.');return}
+    const {error}=await supabase.auth.signInWithOAuth({provider:'github',options:{redirectTo:location.origin+'/?board=mine'}})
+    if(error)vault.fail(error)
+  }
   function switchBoard(value:boolean){setFile(null);setDraft('');setLive(value);setQuery('');setFilter(0);setDetail(null);vault.setError('')}
   return <><header><div className="top wrap"><a href="?board=live" className="brand"><img src="/favicon.svg" width="33" height="33" alt=""/>Recall</a><span className="navline"/>
     <nav aria-label="Vault"><button className={live?'active':''} onClick={()=>switchBoard(true)}><Globe2/>Live Demo Board</button><button className={!live?'active':''} onClick={()=>switchBoard(false)}><LockKeyhole/>My Vault</button></nav>
     <div className="account"><i className="dot"/>{supabase?(vault.session?.user.is_anonymous===false?'Signed in':'Guest Session'):'Sample session'}</div>
+    {vault.session?.user.is_anonymous!==false&&<button className="header-btn auth-btn" onClick={github}><LogIn/>Sign in with GitHub</button>}
     <button className="header-btn" onClick={()=>setShare(true)}><QrCode/>Share QR</button>
   </div></header>
   <main className="wrap"><div className="crumb"><Layers3 size={13}/>Workspace <ChevronRight size={12}/> <strong>{live?'Live Demo Board':'My Vault'}</strong></div>
