@@ -47,6 +47,9 @@ const fixtures = [
     ["verification"],
     "note",
   ],
+  ["character", "Walter White", "A character portrait with glasses and a hat.", ["portrait"], "image"],
+  ["film", "The Godfather", "Film poster featuring Don Vito Corleone.", ["poster"], "image"],
+  ["landmark", "Eiffel Tower", "A photo of the named landmark.", ["landmark"], "image"],
   ["draft", "Invisible draft", "Still being indexed.", ["testing"], "note"],
 ];
 const ids = new Map();
@@ -150,6 +153,15 @@ test(
     assert.equal(rows[0]?.keyword_rank, null);
   },
 );
+test("genre retrieves character portrait","drama",kw,rows=>assert.ok(rows.some(r=>r.id===ids.get("character"))));
+test("medium retrieves character portrait","tv",kw,first("character"));
+test("series retrieves character portrait","Breaking Bad",kw,first("character"));
+test("natural English viewing memory","Help me find an American TV show I watched.",{},first("character"));
+test("Korean conversational recall","전에 봤던 미국 TV 드라마 찾아줘",{},first("character"));
+test("named landmark via conversational location","Help me find the landmark I saw in Paris.",{},first("landmark"));
+test("explicit tag stays literal","#drama",kw,none);
+test("context respects private owner","Breaking Bad",{...kw,other:true},none);
+test("context respects item type","Walter White",{...kw,item_type:"url"},none);
 let passed = 0;
 try {
   const owner = await db.auth.signInAnonymously(),
