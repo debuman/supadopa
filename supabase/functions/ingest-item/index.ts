@@ -40,7 +40,10 @@ Deno.serve(
           !res.ok ||
           !["image/jpeg", "image/png", "image/webp"].includes(mime)
         )
-          throw new Error("Invalid capture");
+          throw new ApiError(
+            422,
+            "Could not read capture (storage HTTP " + res.status + ").",
+          );
         image = { mime, base64: encodeBase64(await res.arrayBuffer()) };
       }
       let description;

@@ -1,3 +1,4 @@
+import { ApiError } from "../_shared/api.ts";
 export type ImageData = { mime: string; base64: string };
 export async function readArticle(raw: string) {
   try {
@@ -71,10 +72,22 @@ export async function describe(content: string, image?: ImageData) {
     body = {
       system_instruction: { parts: [{ text: instruction }] },
       contents: [{ parts }],
-      generationConfig: { responseMimeType: "application/json" },
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "OBJECT",
+          properties: {
+            title: { type: "STRING" },
+            summary: { type: "STRING" },
+            tags: { type: "ARRAY", items: { type: "STRING" } },
+            visual_ocr_content: { type: "STRING" },
+          },
+          required: ["title", "summary", "tags", "visual_ocr_content"],
+        },
+      },
     };
   } else {
-    throw new Error("Missing AI provider");
+    throw new ApiError(503, "Missing AI provider");
   }
   const res = await fetch(url, {
     method: "POST",
@@ -82,7 +95,8 @@ export async function describe(content: string, image?: ImageData) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(30000),
   });
-  if (!res.ok) throw new Error("Description provider HTTP " + res.status);
+  if (!res.ok)
+    throw new ApiError(502, "Description provider HTTP " + res.status);
   const json = await res.json();
   const result = JSON.parse(
     openai
@@ -94,7 +108,7 @@ export async function describe(content: string, image?: ImageData) {
     typeof result.summary !== "string" ||
     !Array.isArray(result.tags)
   )
-    throw new Error("Invalid description");
+    throw new ApiError(502, "Invalid description");
   return {
     title: result.title.slice(0, 120),
     summary: result.summary.slice(0, 800),
