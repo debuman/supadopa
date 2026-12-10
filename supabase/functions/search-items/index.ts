@@ -36,9 +36,32 @@ Deno.serve(
       only_public,
     });
     if (error) throw error;
+    // Fetch explanatory text only for returned context hits, under the same caller JWT.
+    const results = data as {
+      id: string;
+      match_reason: string;
+      context_hint?: string;
+    }[];
+    const contextHits = results.filter(
+      (row) => row.match_reason === "Related context",
+    );
+    if (contextHits.length) {
+      const { data: hints } = await db
+        .from("items")
+        .select("id,search_context")
+        .in(
+          "id",
+          contextHits.map((row) => row.id),
+        );
+      const byId = new Map(
+        (hints ?? []).map((row) => [row.id, row.search_context]),
+      );
+      for (const row of contextHits)
+        row.context_hint = byId.get(row.id) || undefined;
+    }
     return {
       latency_ms: Math.round(performance.now() - start),
-      results: data,
+      results,
       interpreted_query: interpreted !== query ? interpreted : null,
     };
   }),

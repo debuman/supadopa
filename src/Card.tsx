@@ -37,7 +37,7 @@ export function Card({
           "iu",
         )
       : undefined;
-  let preview = item.summary || item.content || "";
+  let preview = item.context_hint || item.summary || item.content || "";
   if (item.match_reason === "Source URL" && item.source_url)
     preview = item.source_url;
   if (

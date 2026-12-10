@@ -43,3 +43,7 @@ Keyword and Hybrid modes search titles, tags, source addresses, and indexed text
 Use double quotes for ordered phrases, `-word` for exclusions, and `OR` for alternatives. These constraints also apply to semantic candidates. Use the Links, Notes and Images tabs to filter before ranking. The keyword endpoint of the slider skips query embedding.
 
 Run `npm run test:search` with a configured Supabase URL and publishable key. It exercises the deployed search and ingestion functions with two fresh anonymous sessions, creates private fixtures, and removes the fixture rows on exit. The checks cover retrieval, false positives, rank evidence, top-24 filtering, and cross-vault isolation.
+
+Characters, works and landmarks with clear identifying evidence receive searchable context alongside their original captions. For recognized screen works this can include canonical title, medium, production country and genres. Conversational recall accepts questions such as “Help me find an American TV show I watched.” The UI shows the interpreted search subject and context behind matching cards. Quotes, explicit tags, OR and exclusions keep their usual search syntax. The stored television tag also matches `tv` without an AI call.
+
+For a context index upgrade, deploy the migrations and Edge Functions. The maintenance-only `backfill-search-context` function takes a POST with `x-maintenance-token` matching the server-side `CONTEXT_BACKFILL_TOKEN`. Repeat until `empty` is true and remove the temporary secret. It works in bounded batches and returns counts only.
