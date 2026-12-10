@@ -30,7 +30,8 @@ export async function describe(content:string,image?:ImageData) {
     body={model:'gpt-4o-mini',response_format:{type:'json_object'},max_tokens:800,messages:[
       {role:'system',content:instruction},{role:'user',content:parts}]}
   } else if (gemini) {
-    url='https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
+    const model=Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash'
+    url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent'
     headers={'x-goog-api-key':gemini}
     const parts:unknown[]=[{text:content || 'Describe this screenshot.'}]
     if(image) parts.push({inline_data:{mime_type:image.mime,data:image.base64}})
@@ -39,7 +40,7 @@ export async function describe(content:string,image?:ImageData) {
   } else { throw new Error('Missing AI provider') }
   const res=await fetch(url,{method:'POST',headers:{...headers,'Content-Type':'application/json'},
     body:JSON.stringify(body),signal:AbortSignal.timeout(30000)})
-  if (!res.ok) throw new Error('Description provider unavailable')
+  if (!res.ok) throw new Error('Description provider HTTP '+res.status)
   const json=await res.json()
   const result=JSON.parse(openai ? json.choices[0].message.content : json.candidates[0].content.parts.at(-1).text)
   if(typeof result.title!=='string' || typeof result.summary!=='string' || !Array.isArray(result.tags)) throw new Error('Invalid description')
