@@ -5,6 +5,7 @@ import {
   contextVersion,
   embedMemory,
 } from "../_shared/search-context.ts";
+import { extractDocument } from "./documents.ts";
 import { describe, readArticle, type ImageData } from "./extract.ts";
 
 Deno.serve(
@@ -15,7 +16,7 @@ Deno.serve(
       db
         .from("items")
         .select(
-          "id,status,item_type,content,source_url,image_path,title,summary,tags",
+          "id,status,item_type,content,source_url,image_path,title,summary,tags,document_name",
         )
         .eq("id", item_id)
         .eq("user_id", user.id);
@@ -26,6 +27,17 @@ Deno.serve(
     try {
       let content = (item.content || "").slice(0, 12000),
         image: ImageData | undefined;
+      let indexNote: string | null = null;
+      if (item.item_type === "document") {
+        const { data: file, error } = await db.storage
+          .from("documents")
+          .download(user.id + "/" + item.id);
+        if (error || !file)
+          throw new ApiError(422, "Could not read the original document.");
+        const extracted = await extractDocument(file, item.document_name);
+        content = [content, extracted.text].filter(Boolean).join("\n\n");
+        indexNote = extracted.note;
+      }
       if (!curated && item.item_type === "url")
         content = [content, item.source_url, await readArticle(item.source_url)]
           .filter(Boolean)
@@ -63,7 +75,13 @@ Deno.serve(
             : await describe(
                 image
                   ? [item.title, content].filter(Boolean).join("\n")
-                  : content,
+                  : item.item_type === "document"
+                    ? [
+                        item.document_name,
+                        content.slice(0, 6000),
+                        content.length > 6000 ? content.slice(-1500) : "",
+                      ].join("\n")
+                    : content,
                 image,
               );
       } catch (err) {
@@ -75,7 +93,9 @@ Deno.serve(
           ocr: "",
         };
       }
-      const { title, summary, tags, ocr } = description;
+      const { summary, tags, ocr } = description;
+      const title =
+        item.item_type === "document" ? item.document_name : description.title;
       if (image) content = [content, ocr].filter(Boolean).join("\n");
       const memory = { title, summary, tags, content };
       // A provider outage must not prevent basic capture and text retrieval.
@@ -90,6 +110,7 @@ Deno.serve(
           tags_text: tags.join(" "),
           content,
           embedding,
+          index_note: indexNote,
           search_context,
           search_context_version: search_context === null ? 0 : contextVersion,
           status: "ready",
@@ -102,7 +123,13 @@ Deno.serve(
     } catch (err) {
       await db
         .from("items")
-        .update({ status: "failed" })
+        .update({
+          status: "failed",
+          index_note:
+            err instanceof ApiError
+              ? err.message
+              : "Indexing failed. Please retry.",
+        })
         .eq("id", item_id)
         .eq("user_id", user.id)
         .neq("status", "ready");

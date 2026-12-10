@@ -8,6 +8,7 @@ type Options = {
   fields: Record<string, Field>;
   image?: ImageData;
   timeout?: number;
+  outputTokens?: number;
 };
 
 // Use the same configured provider for capture descriptions, context and query interpretation.
@@ -17,6 +18,7 @@ export async function aiJson({
   fields,
   image,
   timeout = 30000,
+  outputTokens,
 }: Options) {
   const openai = Deno.env.get("OPENAI_API_KEY"),
     gemini = Deno.env.get("GEMINI_API_KEY");
@@ -25,7 +27,15 @@ export async function aiJson({
     url = "https://api.openai.com/v1/chat/completions";
     headers = { Authorization: "Bearer " + openai };
     const parts: unknown[] = [{ type: "text", text }];
-    if (image)
+    if (image?.mime === "application/pdf")
+      parts.push({
+        type: "file",
+        file: {
+          filename: "document.pdf",
+          file_data: "data:application/pdf;base64," + image.base64,
+        },
+      });
+    else if (image)
       parts.push({
         type: "image_url",
         image_url: { url: "data:" + image.mime + ";base64," + image.base64 },
@@ -41,7 +51,7 @@ export async function aiJson({
     body = {
       model: "gpt-4o-mini",
       temperature: 0,
-      max_tokens: 1000,
+      max_tokens: outputTokens ?? 1000,
       response_format: {
         type: "json_schema",
         json_schema: {
@@ -85,6 +95,7 @@ export async function aiJson({
       contents: [{ parts }],
       generationConfig: {
         temperature: 0,
+        ...(outputTokens ? { maxOutputTokens: outputTokens } : {}),
         responseMimeType: "application/json",
         responseSchema: {
           type: "OBJECT",

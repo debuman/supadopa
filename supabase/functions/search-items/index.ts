@@ -18,7 +18,7 @@ Deno.serve(
       typeof only_public !== "boolean" ||
       (item_type !== null &&
         (typeof item_type !== "string" ||
-          !["note", "url", "image"].includes(item_type))) ||
+          !["note", "url", "image", "document"].includes(item_type))) ||
       ![semantic_weight, full_text_weight].every(
         (n) => typeof n === "number" && n >= 0 && n <= 1,
       ) ||
