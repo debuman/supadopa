@@ -1,32 +1,92 @@
-import {useEffect,useState} from 'react'
-import {ArrowUpRight,Waypoints} from 'lucide-react'
-import {supabase} from './lib/supabase'
-import {columns,imageUrl,webUrl,type Item} from './lib/items'
-import {Modal} from './Modal'
-type Related={id:string;title:string;similarity:number}
-export function Detail({item,close,open}:{item:Item;close:()=>void;open:(i:Item)=>void}){
-  const [links,setLinks]=useState<Related[]>([]),[status,setStatus]=useState('Finding connections…')
-  useEffect(()=>{
-    let active=true
-    setLinks([])
-    if(!supabase){setStatus('Connect Supabase to see related memories.');return}
-    setStatus('Finding connections…')
-    void supabase.rpc('find_related_items',{target_item_id:item.id,match_count:2}).then(({data,error})=>{
-      if(active){setLinks(data??[]);setStatus(error?'Could not load connections.':'No close matches in this vault yet.')}
-    })
-    return ()=>{active=false}
-  },[item.id])
-  async function follow(id:string){
-    const {data,error}=await supabase!.from('items').select(columns).eq('id',id).single()
-    if(error){setStatus('This memory is unavailable.');return}
-    open(data as Item)
+import { useEffect, useState } from "react";
+import { ArrowUpRight, Waypoints } from "lucide-react";
+import { supabase } from "./lib/supabase";
+import { columns, imageUrl, webUrl, type Item } from "./lib/items";
+import { Modal } from "./Modal";
+type Related = { id: string; title: string; similarity: number };
+export function Detail({
+  item,
+  close,
+  open,
+}: {
+  item: Item;
+  close: () => void;
+  open: (i: Item) => void;
+}) {
+  const [links, setLinks] = useState<Related[]>([]),
+    [status, setStatus] = useState(
+      supabase
+        ? "Finding connections…"
+        : "Connect Supabase to see related memories.",
+    );
+  useEffect(() => {
+    let active = true;
+    if (!supabase) return;
+    void supabase
+      .rpc("find_related_items", { target_item_id: item.id, match_count: 2 })
+      .then(({ data, error }) => {
+        if (active) {
+          setLinks(data ?? []);
+          setStatus(
+            error
+              ? "Could not load connections."
+              : "No close matches in this vault yet.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [item.id]);
+  async function follow(id: string) {
+    const { data, error } = await supabase!
+      .from("items")
+      .select(columns)
+      .eq("id", id)
+      .single();
+    if (error) {
+      setStatus("This memory is unavailable.");
+      return;
+    }
+    open(data as Item);
   }
-  const url=webUrl(item.source_url)
-  return <Modal label={item.title||'Memory'} close={close}><div className="eyebrow">{item.item_type}</div>
-    <h2>{item.title}</h2><p>{item.summary}</p>{item.image_path&&<img src={imageUrl(item.image_path)} alt={item.title}/>}
-    <p>{item.content}</p>{url&&<a href={url} rel="noopener noreferrer" target="_blank">Open source <ArrowUpRight size={14}/></a>}
-    <div className="tags">{item.tags?.map(t=><span key={t}>#{t}</span>)}</div>
-    <h3><Waypoints size={16}/> Connected Memories</h3>
-    {links.length?links.map(link=><button className="related" key={link.id} onClick={()=>follow(link.id)}>{link.title}<small>{Math.round(link.similarity*100)}% similar</small></button>):<small>{status}</small>}
-  </Modal>
+  const url = webUrl(item.source_url);
+  return (
+    <Modal label={item.title || "Memory"} close={close}>
+      <div className="eyebrow">{item.item_type}</div>
+      <h2>{item.title}</h2>
+      <p>{item.summary}</p>
+      {item.image_path && (
+        <img src={imageUrl(item.image_path)} alt={item.title} />
+      )}
+      <p>{item.content}</p>
+      {url && (
+        <a href={url} rel="noopener noreferrer" target="_blank">
+          Open source <ArrowUpRight size={14} />
+        </a>
+      )}
+      <div className="tags">
+        {item.tags?.map((t) => (
+          <span key={t}>#{t}</span>
+        ))}
+      </div>
+      <h3>
+        <Waypoints size={16} /> Connected Memories
+      </h3>
+      {links.length ? (
+        links.map((link) => (
+          <button
+            className="related"
+            key={link.id}
+            onClick={() => follow(link.id)}
+          >
+            {link.title}
+            <small>{Math.round(link.similarity * 100)}% similar</small>
+          </button>
+        ))
+      ) : (
+        <small>{status}</small>
+      )}
+    </Modal>
+  );
 }

@@ -5,10 +5,7 @@
     "title": "From request to Postgres",
     "summary": "A request’s path through the API gateway, connection pool, and database.",
     "content": "An incoming HTTP request reaches the gateway. PostgREST validates the token and selects a database role. The pooler leases a connection to Postgres, where row policies apply before data returns.",
-    "tags": [
-      "architecture",
-      "postgres"
-    ],
+    "tags": ["architecture", "postgres"],
     "source_url": null,
     "image_path": "/samples/routing.png",
     "is_public": true,
@@ -21,10 +18,7 @@
     "title": "Inside the HNSW index",
     "summary": "How layered proximity graphs make nearest-neighbor search fast.",
     "content": "Search starts on a sparse upper layer, greedily moving closer to the query. At the bottom layer, it explores more nearby candidates. Higher ef_search explores more of the graph.",
-    "tags": [
-      "pgvector",
-      "hnsw"
-    ],
+    "tags": ["pgvector", "hnsw"],
     "source_url": "https://github.com/pgvector/pgvector#hnsw",
     "image_path": null,
     "is_public": true,
@@ -37,10 +31,7 @@
     "title": "JWTs vs. API keys",
     "summary": "A field note on identity, project access, and where secrets belong.",
     "content": "A publishable API key identifies the application project. A signed user JWT carries an identity and time-limited claims. Forward the caller token so Postgres can apply row-level security.",
-    "tags": [
-      "security",
-      "auth"
-    ],
+    "tags": ["security", "auth"],
     "source_url": null,
     "image_path": null,
     "is_public": true,
@@ -53,10 +44,7 @@
     "title": "Two paths to one result",
     "summary": "Keyword and vector candidates meet in a reciprocal rank fusion step.",
     "content": "Rank exact text matches and semantic neighbors independently. Combine their reciprocal ranks in Postgres. A memory can score in one or both lists.",
-    "tags": [
-      "search",
-      "rrf"
-    ],
+    "tags": ["search", "rrf"],
     "source_url": null,
     "image_path": "/samples/fusion.png",
     "is_public": true,
@@ -69,10 +57,7 @@
     "title": "Designing for a projector",
     "summary": "Contrast, type scale, and motion choices for a room-sized demo.",
     "content": "Use crisp text, large controls and labels that do not depend on color. Keep small metadata secondary. Honor reduced motion.",
-    "tags": [
-      "design",
-      "accessibility"
-    ],
+    "tags": ["design", "accessibility"],
     "source_url": null,
     "image_path": null,
     "is_public": true,
@@ -85,10 +70,7 @@
     "title": "Realtime database changes",
     "summary": "Listen to row updates without polling the database.",
     "content": "Subscribe to postgres_changes on a published table. Refresh after subscribing and reconnecting to close gaps.",
-    "tags": [
-      "realtime",
-      "postgres"
-    ],
+    "tags": ["realtime", "postgres"],
     "source_url": "https://supabase.com/docs/guides/realtime/postgres-changes",
     "image_path": null,
     "is_public": true,
@@ -101,10 +83,7 @@
     "title": "When the pool fills up",
     "summary": "Why short-lived clients benefit from transaction pooling.",
     "content": "A pooler lets many short-lived clients reuse database connections. Bound concurrency and release a connection when the transaction ends.",
-    "tags": [
-      "connections",
-      "architecture"
-    ],
+    "tags": ["connections", "architecture"],
     "source_url": null,
     "image_path": null,
     "is_public": true,
@@ -117,10 +96,7 @@
     "title": "English full-text search",
     "summary": "From plain text to lexemes and weighted matching.",
     "content": "A GIN index supports matching a tsvector against a tsquery. Weight titles and tags above long passages.",
-    "tags": [
-      "fts",
-      "postgres"
-    ],
+    "tags": ["fts", "postgres"],
     "source_url": "https://www.postgresql.org/docs/current/textsearch.html",
     "image_path": null,
     "is_public": true,
@@ -133,10 +109,7 @@
     "title": "Screenshots as searchable text",
     "summary": "Keep diagram labels and visible relationships together.",
     "content": "Extract labels, arrows, and spatial relationships. Include the original screenshot so the reader can revisit the context.",
-    "tags": [
-      "vision",
-      "ocr"
-    ],
+    "tags": ["vision", "ocr"],
     "source_url": null,
     "image_path": null,
     "is_public": true,
@@ -149,10 +122,7 @@
     "title": "A private-by-default vault",
     "summary": "An owner policy for personal notes and explicit public sharing.",
     "content": "Record the authenticated user ID on insert, require it on writes, and include public visibility in the select policy.",
-    "tags": [
-      "rls",
-      "security"
-    ],
+    "tags": ["rls", "security"],
     "source_url": null,
     "image_path": null,
     "is_public": true,
@@ -165,10 +135,7 @@
     "title": "Cosine distance in pgvector",
     "summary": "Compare directions in an embedding space to find connected memories.",
     "content": "Use the cosine distance operator with vector_cosine_ops for a nearest-neighbor query.",
-    "tags": [
-      "vectors",
-      "similarity"
-    ],
+    "tags": ["vectors", "similarity"],
     "source_url": "https://github.com/pgvector/pgvector#distances",
     "image_path": null,
     "is_public": true,
@@ -181,10 +148,7 @@
     "title": "Latency worth measuring",
     "summary": "Measure embedding time alongside the database round trip.",
     "content": "Start a monotonic timer when the search request reaches the function. Stop it after the ranked results return. Track cold starts separately.",
-    "tags": [
-      "observability",
-      "latency"
-    ],
+    "tags": ["observability", "latency"],
     "source_url": null,
     "image_path": null,
     "is_public": true,
