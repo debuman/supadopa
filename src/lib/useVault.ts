@@ -122,7 +122,12 @@ export function useVault(live: boolean, query: string, weight: number) {
       const { error } = await supabase!.functions.invoke("ingest-item", {
         body: { item_id: id },
       });
-      if (error) throw error;
+      if (error) {
+        const detail = await error.context?.json?.().catch(() => null);
+        throw new Error(
+          detail?.error || "Indexing failed. Open the memory to retry.",
+        );
+      }
       setFlash(id);
     } catch (e) {
       fail(e);
@@ -196,7 +201,7 @@ export function useVault(live: boolean, query: string, weight: number) {
       ),
       ...items,
     ],
-    ms: current?.ms,
+    ms: current?.ms ?? null,
     error,
     setError,
     fail,

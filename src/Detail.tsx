@@ -8,11 +8,14 @@ export function Detail({
   item,
   close,
   open,
+  retry,
 }: {
   item: Item;
+  retry?: (id: string) => Promise<void>;
   close: () => void;
   open: (i: Item) => void;
 }) {
+  const [retrying, setRetrying] = useState(false);
   const [links, setLinks] = useState<Related[]>([]),
     [status, setStatus] = useState(
       supabase
@@ -37,7 +40,7 @@ export function Detail({
     return () => {
       active = false;
     };
-  }, [item.id]);
+  }, [item.id, item.status]);
   async function follow(id: string) {
     const { data, error } = await supabase!
       .from("items")
@@ -55,6 +58,22 @@ export function Detail({
     <Modal label={item.title || "Memory"} close={close}>
       <div className="eyebrow">{item.item_type}</div>
       <h2>{item.title}</h2>
+      {retry && item.status === "failed" && (
+        <button
+          className="header-btn"
+          disabled={retrying}
+          onClick={async () => {
+            setRetrying(true);
+            try {
+              await retry(item.id);
+            } finally {
+              setRetrying(false);
+            }
+          }}
+        >
+          {retrying ? "Indexing…" : "Retry indexing"}
+        </button>
+      )}
       <p>{item.summary}</p>
       {item.image_path && (
         <img src={imageUrl(item.image_path)} alt={item.title} />

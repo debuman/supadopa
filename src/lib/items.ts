@@ -2,12 +2,13 @@ import catalog from "../data/catalog.json";
 import { supabase } from "./supabase";
 
 export type Item = (typeof catalog)[number] & {
+  user_id?: string;
   semantic_rank?: number | null;
   keyword_rank?: number | null;
 };
 export const examples: Item[] = catalog;
 export const columns =
-  "id,item_type,title,summary,content,tags,source_url,image_path,is_public,status,created_at";
+  "id,user_id,item_type,title,summary,content,tags,source_url,image_path,is_public,status,created_at";
 export function imageUrl(path: string | null) {
   if (!path) return undefined;
   if (path.startsWith("/samples/")) return path;

@@ -270,7 +270,13 @@ export default function App() {
                 <Search />
               </span>
               <h2>Hybrid search</h2>
-              <span className="engine">RRF</span>
+              <span className="engine">
+                {weight === 0
+                  ? "FTS"
+                  : weight === 100
+                    ? "pgvector"
+                    : "Hybrid · RRF"}
+              </span>
             </div>
             <label className="searchbox">
               <Search size={16} />
@@ -301,7 +307,7 @@ export default function App() {
             </div>
             <div className="weight">
               <SlidersHorizontal size={13} />
-              <span>Keyword</span>
+              <span>Keyword (FTS)</span>
               <input
                 type="range"
                 aria-label="Semantic search weight"
@@ -399,6 +405,11 @@ export default function App() {
           key={detail.id}
           item={vault.items.find((i) => i.id === detail.id) ?? detail}
           close={() => setDetail(null)}
+          retry={
+            detail.user_id && detail.user_id === vault.session?.user.id
+              ? vault.index
+              : undefined
+          }
           open={setDetail}
         />
       )}
