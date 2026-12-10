@@ -1,0 +1,107 @@
+import {useCallback,useEffect,useRef,useState} from 'react'
+import type {Session} from '@supabase/supabase-js'
+import {columns,examples,type Item} from './items'
+import {supabase,ensureSession} from './supabase'
+
+export function useVault(live:boolean,query:string,weight:number) {
+  const [session,setSession]=useState<Session|null>(null)
+  const [error,setError]=useState('')
+  const [version,refresh]=useState(0)
+  const [busy,setBusy]=useState(false)
+  const [snapshot,store]=useState<{key:string;items:Item[];ms:number|null}|null>(null)
+  const [pending,setPending]=useState<Item[]>([])
+  const [flash,setFlash]=useState('')
+  const user=session?.user.id
+  const key=JSON.stringify([live,live?'':user,query.trim(),query.trim()?weight:0])
+  const generation=useRef(0)
+  const fail=useCallback((e:unknown)=>setError(e instanceof Error?e.message:'Request failed. Please try again.'),[])
+  useEffect(()=>{
+    if(!supabase) return
+    const {data}=supabase.auth.onAuthStateChange((_event,s)=>setSession(s))
+    void ensureSession().catch(fail)
+    return ()=>data.subscription.unsubscribe()
+  },[fail])
+  useEffect(()=>{
+    if(!supabase || (!live && !user)) return
+    const channel=supabase.channel('board-'+(live?'live':user)).on('postgres_changes',{
+      event:'*',schema:'public',table:'items',filter:live?'is_public=eq.true':'user_id=eq.'+user
+    },event=>{
+      if('status' in event.new && event.new.status==='ready') setFlash(event.new.id)
+      refresh(n=>n+1)
+    }).subscribe(s=>{if(s==='SUBSCRIBED') refresh(n=>n+1)})
+    return ()=>{void supabase!.removeChannel(channel)}
+  },[live,user])
+  useEffect(()=>{
+    const token=++generation.current
+    if(!supabase || (!live && !user)) {setBusy(false);return}
+    setBusy(true)
+    const timer=setTimeout(async()=>{
+      try {
+        const db=supabase!
+        let items:Item[],ms:number|null=null
+        if(query.trim()){
+          await ensureSession()
+          const {data,error}=await db.functions.invoke('search-items',{body:{
+            query:query.trim(),only_public:live,semantic_weight:weight/100,full_text_weight:1-weight/100}})
+          if(error) throw error
+          items=data.results;ms=data.latency_ms
+        }else{
+          let request=db.from('items').select(columns).eq('is_public',live)
+          if(!live) request=request.eq('user_id',user!)
+          const {data,error}=await request.order('created_at',{ascending:false}).limit(100)
+          if(error) throw error
+          items=data as Item[]
+        }
+        if(token===generation.current){
+          store({key,items,ms})
+          setPending(old=>old.filter(p=>!items.some(i=>i.id===p.id)))
+        }
+      } catch(e){if(token===generation.current) fail(e)}
+      finally{if(token===generation.current) setBusy(false)}
+    },query.trim()?220:0)
+    return ()=>{clearTimeout(timer);generation.current++}
+  },[key,query,live,user,weight,version,fail])
+
+  async function index(id:string){
+    try{
+      const {error}=await supabase!.functions.invoke('ingest-item',{body:{item_id:id}})
+      if(error) throw error
+      setFlash(id)
+    }catch(e){fail(e)}
+    finally{refresh(n=>n+1)}
+  }
+  async function capture(content:string,file?:File|null){
+    const db=supabase
+    if(!db) throw new Error('Connect Supabase to capture a memory. You can explore the sample board now.')
+    const s=await ensureSession()
+    if(!s) throw new Error('A guest session is required.')
+    let image_path=null
+    if(file){
+      const path=s.user.id+'/'+crypto.randomUUID()
+      const upload=await db.storage.from('captures').upload(path,file,{contentType:file.type})
+      if(upload.error) throw upload.error
+      image_path=path
+    }
+    const match=content.match(/^(https?:\/\/[^\s]+)/i)
+    const record={user_id:s.user.id,is_public:live,content,source_url:match?.[1]??null,image_path,
+      item_type:file?'image':match?'url':'note',title:content.slice(0,80)||file?.name||'Screenshot'}
+    const {data,error}=await db.from('items').insert(record).select(columns).single()
+    if(error){
+      if(image_path) await db.storage.from('captures').remove([image_path])
+      throw error
+    }
+    setPending(old=>[data as Item,...old])
+    refresh(n=>n+1)
+    void index(data.id)
+  }
+  const sample=!supabase && live
+  const terms=query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const sampleItems=examples.map(item=>{
+    const text=[item.title,item.summary,item.content,...item.tags].join(' ').toLowerCase()
+    return {item,score:terms.filter(t=>text.includes(t)).length}
+  }).filter(x=>!terms.length || x.score).sort((a,b)=>b.score-a.score).map(x=>x.item)
+  const current=snapshot?.key===key?snapshot:null
+  const items=sample?sampleItems:current?.items??[]
+  return {session,items:[...pending.filter(p=>p.is_public===live&&!query&&!items.some(i=>p.id===i.id)),...items],
+    ms:current?.ms,error,setError,fail,busy,capture,index,flash,sample}
+}

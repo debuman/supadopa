@@ -1,0 +1,31 @@
+{
+  "version": "5",
+  "specifiers": {
+    "jsr:@std/encoding@1": "1.0.11"
+  },
+  "jsr": {
+    "@std/encoding@1.0.11": {
+      "integrity": "e7cef2f0b3153bccc17431e7c864a1de03a4b6d9647389c43e08aaa775d37385"
+    }
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:@supabase/supabase-js@^2.120.0",
+        "npm:@tailwindcss/vite@^4.3.5",
+        "npm:@types/node@^26.6.6",
+        "npm:@types/react-dom@^19.3.0",
+        "npm:@types/react@^19.3.0",
+        "npm:@vitejs/plugin-react@^6.3.0",
+        "npm:lucide-react@^1.89.0",
+        "npm:oxlint@^1.94.0",
+        "npm:qrcode.react@^4.2.0",
+        "npm:react-dom@^19.3.1",
+        "npm:react@^19.3.1",
+        "npm:tailwindcss@^4.3.5",
+        "npm:typescript@~7.0.2",
+        "npm:vite@^8.4.0"
+      ]
+    }
+  }
+}
