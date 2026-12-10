@@ -1,6 +1,10 @@
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { endpoint, ApiError } from "../_shared/api.ts";
-import { contextualize, embedMemory } from "../_shared/search-context.ts";
+import {
+  contextualize,
+  contextVersion,
+  embedMemory,
+} from "../_shared/search-context.ts";
 import { describe, readArticle, type ImageData } from "./extract.ts";
 
 Deno.serve(
@@ -87,6 +91,7 @@ Deno.serve(
           content,
           embedding,
           search_context,
+          search_context_version: search_context === null ? 0 : contextVersion,
           status: "ready",
         })
         .eq("id", item_id)

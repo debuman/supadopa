@@ -1,5 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
-import { contextualize, embedMemory } from "../_shared/search-context.ts";
+import {
+  contextualize,
+  contextVersion,
+  embedMemory,
+} from "../_shared/search-context.ts";
 
 // Maintenance-only. No caller-selected rows and no memory data in responses.
 Deno.serve(async (req) => {
@@ -10,7 +14,8 @@ Deno.serve(async (req) => {
     });
   if (req.method !== "POST") return new Response(null, { status: 405 });
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!key || req.headers.get("authorization") !== "Bearer " + key)
+  const token = Deno.env.get("CONTEXT_BACKFILL_TOKEN");
+  if (!key || !token || req.headers.get("x-maintenance-token") !== token)
     return new Response(null, { status: 401 });
   const db = createClient(Deno.env.get("SUPABASE_URL")!, key, {
     auth: { persistSession: false },
@@ -19,7 +24,7 @@ Deno.serve(async (req) => {
     .from("items")
     .select("id,title,summary,tags,content")
     .eq("status", "ready")
-    .is("search_context", null)
+    .lt("search_context_version", contextVersion)
     .order("id")
     .limit(4);
   if (error)
@@ -38,10 +43,10 @@ Deno.serve(async (req) => {
         : { search_context: "" };
       const { error } = await db
         .from("items")
-        .update(patch)
+        .update({ ...patch, search_context_version: contextVersion })
         .eq("id", memory.id)
         .eq("status", "ready")
-        .is("search_context", null);
+        .lt("search_context_version", contextVersion);
       if (error) throw error;
     }),
   );

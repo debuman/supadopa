@@ -292,13 +292,13 @@ try {
     id: legacyId,
     title: "Archived clip",
     summary: "A saved broadcast.",
+    search_context: "",
     tags: ["television", "breaking bed"],
-    tags_text: "television breaking bed",
     item_type: "url",
     status: "ready",
     user_id: owner.data.user.id,
   });
-  const extra = await db.from("items").insert(rows);
+  const extra = await db.from("items").insert(rows, { defaultToNull: false });
   assert.ifError(extra.error);
   for (const { name, query, opts, check } of cases) {
     const { other: useOther, ...body } = opts;
