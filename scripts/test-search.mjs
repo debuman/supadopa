@@ -118,6 +118,38 @@ test(
   (rows) => assert.ok(!rows.some((r) => [...ids.values()].includes(r.id))),
 );
 test("only punctuation", "!!!", {}, none);
+test("fullwidth query normalization", "ＰＨＰ２", kw, first("analysis"));
+test(
+  "type filter before top 24",
+  "pagewindow",
+  { ...kw, item_type: "url" },
+  first("deep-link"),
+);
+test("unfiltered window has 24 stronger matches", "pagewindow", kw, (rows) => {
+  assert.equal(rows.length, 24);
+  assert.ok(rows.every((row) => row.item_type === "note"));
+});
+test("Korean title keyword", "회의록", kw, first("korean"));
+test("tag case folding", "#VERIFICATION", kw, first("tag"));
+test(
+  "unmatched second word blocks fuzzy recovery",
+  "vulnerabilty zebras",
+  kw,
+  none,
+);
+test("keyword mode reports spelling evidence", "vulnerabilty", kw, (rows) => {
+  assert.equal(rows[0]?.match_reason, "Similar spelling");
+  assert.equal(rows[0]?.semantic_rank, null);
+});
+test(
+  "semantic mode reports vector evidence",
+  "how traffic gets routed to postgres",
+  { semantic_weight: 1, full_text_weight: 0 },
+  (rows) => {
+    assert.equal(rows[0]?.match_reason, "Semantic");
+    assert.equal(rows[0]?.keyword_rank, null);
+  },
+);
 let passed = 0;
 try {
   const owner = await db.auth.signInAnonymously(),
@@ -127,22 +159,20 @@ try {
   for (const [key, title, summary, tags, item_type] of fixtures) {
     const id = crypto.randomUUID();
     ids.set(key, id);
-    const { error } = await db
-      .from("items")
-      .insert({
-        id,
-        user_id: owner.data.user.id,
-        title,
-        summary,
-        tags,
-        item_type,
-        content:
-          key === "route" ? "Diagram legend: gateway, pool, database." : null,
-        source_url:
-          key === "guide"
-            ? "https://reference.example.org/docs/pool-settings"
-            : null,
-      });
+    const { error } = await db.from("items").insert({
+      id,
+      user_id: owner.data.user.id,
+      title,
+      summary,
+      tags,
+      item_type,
+      content:
+        key === "route" ? "Diagram legend: gateway, pool, database." : null,
+      source_url:
+        key === "guide"
+          ? "https://reference.example.org/docs/pool-settings"
+          : null,
+    });
     assert.ifError(error);
     if (key !== "draft") {
       const res = await db.functions.invoke("ingest-item", {
@@ -151,6 +181,31 @@ try {
       assert.ifError(res.error);
     }
   }
+  // The URL must be found even when 26 stronger note titles fill the first page.
+  const overflow = Array.from({ length: 26 }, (_, n) => [
+    "page-" + n,
+    "pagewindow",
+    "note",
+    "",
+  ]);
+  overflow.push(
+    ["deep-link", "Archive resource", "url", "Pagewindow"],
+    ["korean", "디자인 회의록", "note", ""],
+  );
+  const rows = overflow.map(([key, title, item_type, summary]) => {
+    const id = crypto.randomUUID();
+    ids.set(key, id);
+    return {
+      id,
+      title,
+      item_type,
+      summary,
+      status: "ready",
+      user_id: owner.data.user.id,
+    };
+  });
+  const extra = await db.from("items").insert(rows);
+  assert.ifError(extra.error);
   for (const { name, query, opts, check } of cases) {
     const { other: useOther, ...body } = opts;
     const { data, error } = await (useOther ? other : db).functions.invoke(
@@ -170,8 +225,8 @@ try {
       check(data.results);
       passed++;
       console.log("PASS", name);
-    } catch {
-      console.error("FAIL", name);
+    } catch (failure) {
+      console.error("FAIL", name, failure.message);
     }
   }
   console.log(passed + "/" + cases.length + " passed");

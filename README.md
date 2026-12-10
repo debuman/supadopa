@@ -35,3 +35,11 @@ The seed command uploads two original diagrams and indexes twelve curated memori
 ## Deploy
 
 The Vercel project is `supadupa`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in its production environment. Run `npm run lint`, `npm run build` and `vercel deploy --prod`.
+
+## Searching the vault
+
+Keyword and Hybrid modes search titles, tags, source addresses, and indexed text. Try a partial title such as `php2 vul`, a misspelled word such as `vulnerabilty`, an exact tag such as `#architecture`, or a source hostname. Word-prefix and spelling recovery use titles, tags and URLs. Searchable screenshot text participates in full-text retrieval.
+
+Use double quotes for ordered phrases, `-word` for exclusions, and `OR` for alternatives. These constraints also apply to semantic candidates. Use the Links, Notes and Images tabs to filter before ranking. The keyword endpoint of the slider skips query embedding.
+
+Run `npm run test:search` with a configured Supabase URL and publishable key. It exercises the deployed search and ingestion functions with two fresh anonymous sessions, creates private fixtures, and removes the fixture rows on exit. The checks cover retrieval, false positives, rank evidence, top-24 filtering, and cross-vault isolation.
