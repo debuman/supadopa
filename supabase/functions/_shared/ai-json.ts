@@ -55,7 +55,7 @@ export async function aiJson({
       response_format: {
         type: "json_schema",
         json_schema: {
-          name: "recall",
+          name: "supadopa",
           strict: true,
           schema: {
             type: "object",

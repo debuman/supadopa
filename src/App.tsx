@@ -1,3 +1,4 @@
+import { siteOrigin } from "./lib/site";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -97,7 +98,7 @@ export default function App() {
     }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "github",
-      options: { redirectTo: location.origin + "/?board=mine" },
+      options: { redirectTo: siteOrigin + "/?board=mine" },
     });
     if (error) vault.fail(error);
   }
@@ -116,7 +117,7 @@ export default function App() {
         <div className="top wrap">
           <a href="?board=live" className="brand">
             <img src="/favicon.svg" width="33" height="33" alt="" />
-            Recall
+            supadopa
           </a>
           <span className="navline" />
           <nav aria-label="Vault">

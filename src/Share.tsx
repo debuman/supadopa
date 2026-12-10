@@ -1,9 +1,10 @@
+import { siteOrigin } from "./lib/site";
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Copy } from "lucide-react";
 import { Modal } from "./Modal";
 export function Share({ close }: { close: () => void }) {
-  const url = new URL("/?board=live", location.origin).href;
+  const url = new URL("/?board=live", siteOrigin).href;
   const [copied, setCopied] = useState(false);
   return (
     <Modal label="Share the live board" close={close}>

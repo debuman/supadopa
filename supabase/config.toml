@@ -1,4 +1,4 @@
-project_id = "supadupa"
+project_id = "supadopa"
 
 [auth]
 enable_anonymous_sign_ins = true

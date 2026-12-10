@@ -1,6 +1,6 @@
-# Recall · supadupa
+# supadopa
 
-Capture links, notes and screenshots, then search by what you remember. [Open the live board](https://supadupa-pied.vercel.app/?board=live).
+Capture links, notes and screenshots, then search by what you remember. [Open the live board](https://supadopa-app.vercel.app/?board=live).
 
 ## Demo
 
@@ -34,7 +34,7 @@ The seed command uploads two original diagrams and indexes twelve curated memori
 
 ## Deploy
 
-The Vercel project is `supadupa`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in its production environment. Run `npm run lint`, `npm run build` and `vercel deploy --prod`.
+The Vercel project is `supadopa`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in its production environment. Run `npm run lint`, `npm run build` and `vercel deploy --prod`.
 
 ## Searching the vault
 
@@ -50,7 +50,7 @@ For a context index upgrade, deploy the migrations and Edge Functions. The maint
 
 ## Document capture
 
-Choose **Attach file** or drop a PDF, TXT, Markdown, CSV, TSV, JSON, or LOG file into Quick capture. Each file may be up to 5 MiB. Text files support UTF-8 and BOM-marked UTF-16. Recall indexes embedded PDF text and uses the configured vision provider for pages without a text layer. Unlock encrypted PDFs first.
+Choose **Attach file** or drop a PDF, TXT, Markdown, CSV, TSV, JSON, or LOG file into Quick capture. Each file may be up to 5 MiB. Text files support UTF-8 and BOM-marked UTF-16. supadopa indexes embedded PDF text and uses the configured vision provider for pages without a text layer. Unlock encrypted PDFs first.
 
 The **Documents** tab filters search results. A document keeps its original filename as its title. Open a card to read the extracted text or download the original bytes. Original documents use a private Storage bucket. Other visitors can read an original only while its matching memory is public.
 
