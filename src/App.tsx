@@ -319,6 +319,11 @@ export default function App() {
               <details className="search-tips">
                 <summary>Search tips</summary>
                 <p>
+                  Try a keyword like <code>Postgres</code>, or describe what you
+                  remember in a full sentence, like{" "}
+                  <code>How does traffic get routed to Postgres?</code>
+                </p>
+                <p>
                   Use <code>php2 vul</code> for word beginnings,{" "}
                   <code>"connection pool"</code> for a phrase,
                   <code> -draft</code> to exclude a word, or{" "}
