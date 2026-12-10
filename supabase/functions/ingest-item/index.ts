@@ -3,17 +3,17 @@ import { endpoint,ApiError } from '../_shared/api.ts'
 import { generateEmbedding } from '../_shared/embedding.ts'
 import { describe,readArticle,type ImageData } from './extract.ts'
 
-Deno.serve(endpoint(async ({item_id},db,user) => {
+Deno.serve(endpoint(async ({item_id,curated=false},db,user) => {
   if (typeof item_id!=='string' || !/^[a-f0-9-]{36}$/i.test(item_id)) throw new ApiError(400,'Invalid item ID')
-  const own=()=>db.from('items').select('id,status,item_type,content,source_url,image_path').eq('id',item_id).eq('user_id',user.id)
+  const own=()=>db.from('items').select('id,status,item_type,content,source_url,image_path,title,summary,tags').eq('id',item_id).eq('user_id',user.id)
   const {data:item,error}=await own().maybeSingle()
   if(error) throw error
   if(!item) throw new ApiError(404,'Memory unavailable')
   if(item.status==='ready') return {id:item_id,status:'ready'}
   try {
     let content=(item.content || '').slice(0,12000), image:ImageData|undefined
-    if(item.item_type==='url') content=[content,item.source_url,await readArticle(item.source_url)].filter(Boolean).join('\n')
-    if(item.item_type==='image'){
+    if(!curated && item.item_type==='url') content=[content,item.source_url,await readArticle(item.source_url)].filter(Boolean).join('\n')
+    if(!curated && item.item_type==='image'){
       if(!item.image_path?.startsWith(user.id+'/')) throw new ApiError(400,'Invalid capture path')
       const {data:imageUrl}=db.storage.from('captures').getPublicUrl(item.image_path)
       const res=await fetch(imageUrl.publicUrl,{signal:AbortSignal.timeout(8000)})
@@ -22,7 +22,11 @@ Deno.serve(endpoint(async ({item_id},db,user) => {
       image={mime,base64:encodeBase64(await res.arrayBuffer())}
     }
     let description
-    try { description=await describe(content,image) }
+    try {
+      description=curated && item.title && item.summary
+        ? {title:item.title,summary:item.summary,tags:item.tags,ocr:''}
+        : await describe(content,image)
+    }
     catch(err) {
       if(image) throw err
       description={title:content.split('\n')[0].slice(0,90)||'Untitled memory',summary:content.slice(0,240),tags:[item.item_type],ocr:''}

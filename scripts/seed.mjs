@@ -28,7 +28,7 @@ for(const record of records){
       content:[record.title,record.summary,record.content].join('\n')})
     if(inserted.error) throw inserted.error
   }
-  const indexed=await db.functions.invoke('ingest-item',{body:{item_id:record.id}})
+  const indexed=await db.functions.invoke('ingest-item',{body:{item_id:record.id,curated:true}})
   if(indexed.error) throw indexed.error
   console.log('Indexed',record.title)
 }
