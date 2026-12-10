@@ -47,9 +47,27 @@ const fixtures = [
     ["verification"],
     "note",
   ],
-  ["character", "Walter White", "A character portrait with glasses and a hat.", ["portrait"], "image"],
-  ["film", "The Godfather", "Film poster featuring Don Vito Corleone.", ["poster"], "image"],
-  ["landmark", "Eiffel Tower", "A photo of the named landmark.", ["landmark"], "image"],
+  [
+    "character",
+    "Walter White",
+    "A character portrait with glasses and a hat.",
+    ["breaking bed", "television"],
+    "image",
+  ],
+  [
+    "film",
+    "The Godfather",
+    "Film poster featuring Don Vito Corleone.",
+    ["poster"],
+    "image",
+  ],
+  [
+    "landmark",
+    "Eiffel Tower",
+    "A photo of the named landmark.",
+    ["landmark"],
+    "image",
+  ],
   ["draft", "Invisible draft", "Still being indexed.", ["testing"], "note"],
 ];
 const ids = new Map();
@@ -153,15 +171,67 @@ test(
     assert.equal(rows[0]?.keyword_rank, null);
   },
 );
-test("genre retrieves character portrait","drama",kw,rows=>assert.ok(rows.some(r=>r.id===ids.get("character"))));
-test("medium retrieves character portrait","tv",kw,first("character"));
-test("series retrieves character portrait","Breaking Bad",kw,first("character"));
-test("natural English viewing memory","Help me find an American TV show I watched.",{},first("character"));
-test("Korean conversational recall","전에 봤던 미국 TV 드라마 찾아줘",{},first("character"));
-test("named landmark via conversational location","Help me find the landmark I saw in Paris.",{},first("landmark"));
-test("explicit tag stays literal","#drama",kw,none);
-test("context respects private owner","Breaking Bad",{...kw,other:true},none);
-test("context respects item type","Walter White",{...kw,item_type:"url"},none);
+test("genre retrieves character portrait", "drama", kw, (rows) =>
+  assert.ok(rows.some((r) => r.id === ids.get("character"))),
+);
+test("medium retrieves character portrait", "tv", kw, (rows) =>
+  assert.ok(rows.some((r) => r.id === ids.get("character"))),
+);
+test("series retrieves character portrait", "Breaking Bad", kw, (rows) =>
+  assert.ok(rows.some((r) => r.id === ids.get("character"))),
+);
+test(
+  "natural English viewing memory",
+  "Help me find an American TV show I watched.",
+  {},
+  first("character"),
+);
+test(
+  "Korean conversational recall",
+  "전에 봤던 미국 TV 드라마 찾아줘",
+  {},
+  first("character"),
+);
+test(
+  "named landmark via conversational location",
+  "Help me find the landmark I saw in Paris.",
+  {},
+  first("landmark"),
+);
+test("explicit tag stays literal", "#drama", kw, none);
+test(
+  "context respects private owner",
+  "Breaking Bad",
+  { ...kw, other: true },
+  none,
+);
+test(
+  "context respects item type",
+  "Walter White",
+  { ...kw, item_type: "url" },
+  none,
+);
+test("literal supplied television tag", "#television", kw, (rows) =>
+  assert.ok(rows.some((r) => r.id === ids.get("character"))),
+);
+test(
+  "TV alias with no AI context",
+  "tv",
+  { ...kw, item_type: "url" },
+  first("legacy-tv"),
+);
+test(
+  "short typo with independent exact word",
+  "Breaking Bad",
+  { ...kw, item_type: "url" },
+  first("legacy-tv"),
+);
+test(
+  "short typo alone remains strict",
+  "bad",
+  { ...kw, item_type: "url" },
+  none,
+);
 let passed = 0;
 try {
   const owner = await db.auth.signInAnonymously(),
@@ -215,6 +285,18 @@ try {
       status: "ready",
       user_id: owner.data.user.id,
     };
+  });
+  const legacyId = crypto.randomUUID();
+  ids.set("legacy-tv", legacyId);
+  rows.push({
+    id: legacyId,
+    title: "Archived clip",
+    summary: "A saved broadcast.",
+    tags: ["television", "breaking bed"],
+    tags_text: "television breaking bed",
+    item_type: "url",
+    status: "ready",
+    user_id: owner.data.user.id,
   });
   const extra = await db.from("items").insert(rows);
   assert.ifError(extra.error);
