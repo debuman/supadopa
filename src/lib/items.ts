@@ -3,6 +3,8 @@ import { supabase } from "./supabase";
 
 export type Item = (typeof catalog)[number] & {
   user_id?: string;
+  document_name?: string | null;
+  index_note?: string | null;
   semantic_rank?: number | null;
   match_reason?: string;
   context_hint?: string;
@@ -10,7 +12,7 @@ export type Item = (typeof catalog)[number] & {
 };
 export const examples: Item[] = catalog;
 export const columns =
-  "id,user_id,item_type,title,summary,content,tags,source_url,image_path,is_public,status,created_at";
+  "id,user_id,document_name,index_note,item_type,title,summary,content,tags,source_url,image_path,is_public,status,created_at";
 export function imageUrl(path: string | null) {
   if (!path) return undefined;
   if (path.startsWith("/samples/")) return path;

@@ -20,6 +20,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { acceptFiles, attachmentKind, validateFile } from "./lib/attachments";
 import { useVault } from "./lib/useVault";
 import { supabase } from "./lib/supabase";
 import { Share } from "./Share";
@@ -28,8 +29,8 @@ import { Card } from "./Card";
 import { MemoryField } from "./MemoryField";
 import type { Item } from "./lib/items";
 
-const filters = ["All memories", "Links", "Notes", "Images"];
-const types = ["", "url", "note", "image"];
+const filters = ["All memories", "Links", "Notes", "Images", "Documents"];
+const types = ["", "url", "note", "image", "document"];
 export default function App() {
   const [share, setShare] = useState(false);
   const [live, setLive] = useState(
@@ -49,11 +50,11 @@ export default function App() {
   const attach = useCallback(
     (value?: File | null) => {
       if (!value) return;
-      if (
-        !["image/png", "image/jpeg", "image/webp"].includes(value.type) ||
-        value.size > 5 * 1024 * 1024
-      ) {
-        report("Choose a PNG, JPEG, or WebP image up to 5 MB.");
+      try {
+        validateFile(value);
+      } catch (err) {
+        setFile(null);
+        report((err as Error).message);
         return;
       }
       report("");
@@ -64,9 +65,7 @@ export default function App() {
   useEffect(() => {
     function paste(e: ClipboardEvent) {
       if (document.querySelector("dialog[open]")) return;
-      const value = Array.from(e.clipboardData?.items ?? [])
-        .find((i) => i.type.startsWith("image/"))
-        ?.getAsFile();
+      const value = e.clipboardData?.files[0];
       if (value) {
         e.preventDefault();
         attach(value);
@@ -174,7 +173,8 @@ export default function App() {
               Memory vault<span>.</span>
             </h1>
             <p>
-              Capture links, notes, and screenshots. Find them by vague memory.
+              Capture documents, links, notes, and screenshots. Find them by
+              vague memory.
             </p>
           </div>
           <div className="field-panel">
@@ -192,6 +192,10 @@ export default function App() {
             onDrop={(e) => {
               e.preventDefault();
               setDragging(false);
+              if (e.dataTransfer.files.length > 1) {
+                report("Capture one file at a time.");
+                return;
+              }
               attach(e.dataTransfer.files[0]);
             }}
           >
@@ -206,7 +210,7 @@ export default function App() {
               ref={picker}
               type="file"
               hidden
-              accept="image/png,image/jpeg,image/webp"
+              accept={acceptFiles}
               onChange={(e) => {
                 attach(e.target.files?.[0]);
                 e.target.value = "";
@@ -215,7 +219,9 @@ export default function App() {
             {file && (
               <div className="attachment">
                 {file.name}
-                {!live && " · Anyone with the image URL can view it."}
+                {!live &&
+                  attachmentKind(file) === "image" &&
+                  " · Anyone with the image URL can view it."}
                 <button
                   aria-label="Remove attachment"
                   onClick={() => setFile(null)}
@@ -228,7 +234,7 @@ export default function App() {
               <textarea
                 aria-label="Memory to capture"
                 maxLength={12000}
-                placeholder="Drop a link, write a note, or paste an image…"
+                placeholder="Drop a document, paste an image, or write a note or link…"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
@@ -242,14 +248,20 @@ export default function App() {
             <div className="capture-foot">
               <span className="capture-type">
                 <button
-                  title="Attach screenshot"
-                  aria-label="Attach screenshot"
+                  title="Attach document or image (up to 5 MiB)"
+                  aria-label="Attach document or image"
                   onClick={() => picker.current?.click()}
                 >
-                  <Paperclip size={15} />
+                  <Paperclip size={15} /> Attach file
                 </button>
                 <FileText size={13} />
-                {file ? "IMAGE" : /^https?:\/\//i.test(draft) ? "URL" : "NOTE"}
+                {file
+                  ? attachmentKind(file) === "image"
+                    ? "IMAGE"
+                    : file.name.split(".").pop()?.toUpperCase()
+                  : /^https?:\/\//i.test(draft)
+                    ? "URL"
+                    : "NOTE"}
               </span>
               <button
                 className="primary"

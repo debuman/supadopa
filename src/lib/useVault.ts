@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { validateFile } from "./attachments";
 import { columns, examples, type Item } from "./items";
 import { supabase, ensureSession } from "./supabase";
 
@@ -159,24 +160,36 @@ export function useVault(
       );
     const s = await ensureSession();
     if (!s) throw new Error("A guest session is required.");
-    let image_path = null;
+    const id = crypto.randomUUID();
+    const kind = file ? validateFile(file) : null;
+    const bucket = kind === "document" ? "documents" : "captures";
+    const path = s.user.id + "/" + id;
     if (file) {
-      const path = s.user.id + "/" + crypto.randomUUID();
-      const upload = await db.storage
-        .from("captures")
-        .upload(path, file, { contentType: file.type });
-      if (upload.error) throw upload.error;
-      image_path = path;
+      const mime =
+        kind === "image"
+          ? file.type
+          : /\.pdf$/i.test(file.name)
+            ? "application/pdf"
+            : "text/plain";
+      const { error } = await db.storage
+        .from(bucket)
+        .upload(path, file, { contentType: mime });
+      if (error) throw error;
     }
-    const match = content.match(/^(https?:\/\/[^\s]+)/i);
+    const match = !file && content.match(/^(https?:\/\/[^\s]+)/i);
     const record = {
+      id,
       user_id: s.user.id,
       is_public: live,
       content,
-      source_url: match?.[1] ?? null,
-      image_path,
-      item_type: file ? "image" : match ? "url" : "note",
-      title: content.slice(0, 80) || file?.name || "Screenshot",
+      source_url: match ? match[1] : null,
+      image_path: kind === "image" ? path : null,
+      document_name: kind === "document" ? file!.name : null,
+      item_type: kind || (match ? "url" : "note"),
+      title:
+        kind === "document"
+          ? file!.name
+          : content.slice(0, 80) || file?.name || "Screenshot",
     };
     const { data, error } = await db
       .from("items")
@@ -184,7 +197,7 @@ export function useVault(
       .select(columns)
       .single();
     if (error) {
-      if (image_path) await db.storage.from("captures").remove([image_path]);
+      if (file) await db.storage.from(bucket).remove([path]);
       throw error;
     }
     setPending((old) => [{ ...(data as Item), owner: s.user.id }, ...old]);

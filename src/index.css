@@ -806,3 +806,4 @@ footer span:first-child svg {
 .search-tips code {color:#d1eadc}
 .memory mark{background:#214130;color:#baf6d3;border-radius:2px}
 .search-interpretation{color:var(--muted);font-size:12px;margin-top:9px}.search-interpretation strong{color:#d4eddf;font-weight:500}
+.capture-type button {display:inline-flex;align-items:center;gap:6px;letter-spacing:0}
