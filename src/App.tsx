@@ -2,6 +2,7 @@ import { useEffect,useRef,useState } from 'react'
 import {Activity,ArrowRight,Box,ChevronRight,Database,FileText,Globe2,Grid2X2,Layers3,LockKeyhole,Paperclip,Plus,Search,SlidersHorizontal,Sparkles,X,Zap} from 'lucide-react'
 import {useVault} from './lib/useVault'
 import {supabase} from './lib/supabase'
+import {Detail} from './Detail'
 import {Card} from './Card'
 import {MemoryField} from './MemoryField'
 import type {Item} from './lib/items'
@@ -64,6 +65,6 @@ export default function App(){
     <div className="cards">{visible.map(item=><Card key={item.id} item={item} flash={vault.flash===item.id} open={()=>setDetail(item)}/>)}</div>
     {!visible.length&&<div className="empty"><Box/><h3>{vault.busy?'Searching the vault…':query?'No matching memories':'No memories here yet'}</h3><p>{query?'Try another query or change the type filter.':'Capture a memory to get started.'}</p></div>}
   </section><footer><span><Zap size={13}/>Powered by Supabase</span><span><Database size={13}/>pgvector + Postgres FTS</span></footer></main>
-  {detail&&<div className="overlay"><article className="modal"><button onClick={()=>setDetail(null)} aria-label="Close"><X/></button><h2>{detail.title}</h2><p>{detail.content}</p></article></div>}
+  {detail&&<Detail item={vault.items.find(i=>i.id===detail.id)??detail} close={()=>setDetail(null)} open={setDetail}/>}
   </>
 }
