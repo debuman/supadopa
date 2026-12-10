@@ -171,9 +171,12 @@ export function useVault(
           : /\.pdf$/i.test(file.name)
             ? "application/pdf"
             : "text/plain";
+      // Multipart uploads use the Blob MIME type, which browsers infer differently for text formats.
+      const payload =
+        file.type === mime ? file : file.slice(0, file.size, mime);
       const { error } = await db.storage
         .from(bucket)
-        .upload(path, file, { contentType: mime });
+        .upload(path, payload, { contentType: mime });
       if (error) throw error;
     }
     const match = !file && content.match(/^(https?:\/\/[^\s]+)/i);
