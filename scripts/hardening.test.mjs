@@ -3,11 +3,7 @@ import assert from "node:assert/strict";
 import { maintenanceGate } from "../supabase/functions/_shared/maintenance.ts";
 import { ownsCaptureKey } from "../supabase/functions/_shared/capture.ts";
 import { ingressHash } from "../supabase/functions/_shared/ingress.ts";
-import {
-  navigateBoard,
-  cleanAuthFragment,
-  isLiveBoard,
-} from "../src/lib/routing.ts";
+import { cleanEntryUrl } from "../src/lib/routing.ts";
 
 test("maintenance configuration fails closed before reading credentials", async () => {
   const unreadable = {
@@ -29,54 +25,45 @@ test("maintenance configuration fails closed before reading credentials", async 
   assert.equal(await maintenanceGate(request("expected"), "expected"), null);
 });
 
-test("board navigation preserves query, history state and unrelated anchors", () => {
-  const entries = [new URL("https://example.test/path?tag=a#section")];
-  let offset = 0;
-  const state = { from: "demo" };
+test("settled callbacks and legacy board links preserve history state, other parameters and anchors", () => {
+  const state = { existing: true };
+  let replacements = 0;
+  let location;
   globalThis.window = {
     get location() {
-      return entries[offset];
+      return location;
     },
     history: {
       state,
-      pushState(s, _, url) {
-        assert.equal(s, state);
-        entries.splice(++offset, Infinity, new URL(url));
-      },
       replaceState(s, _, url) {
         assert.equal(s, state);
-        entries[offset] = new URL(url);
+        replacements++;
+        location = new URL(url);
       },
     },
   };
   try {
-    assert.ok(isLiveBoard(window.location));
-    navigateBoard(false);
-    navigateBoard(false);
-    assert.equal(entries.length, 2);
-    assert.equal(window.location.search, "?tag=a&board=mine");
-    assert.equal(window.location.hash, "#section");
-    navigateBoard(true);
-    assert.ok(isLiveBoard(window.location));
-    offset--;
-    assert.equal(isLiveBoard(window.location), false);
-    for (const fragment of [
-      "#",
-      "#error=access_denied&error_description=Cancelled",
-      "#access_token=placeholder&refresh_token=placeholder",
+    for (const [entry, expected] of [
+      ["/?tag=a&board=mine#", "/?tag=a"],
+      ["/?board=live&tag=a#saved", "/?tag=a#saved"],
+      ["/?board=live#access_token=placeholder&refresh_token=placeholder", "/"],
+      ["/?board=mine#error=access_denied&error_description=Cancelled", "/"],
+      ["/?code=pkce&tag=a", "/?tag=a"],
+      ["/?token_hash=temp&type=recovery&tag=a", "/?tag=a"],
+      ["/?error=access_denied&error_code=cancelled", "/"],
+      ["/?tag=b#section", "/?tag=b#section"],
     ]) {
-      entries[offset] = new URL(
-        "https://example.test/path?board=mine&tag=a" + fragment,
-      );
-      cleanAuthFragment();
+      location = new URL(entry, "https://example.test");
+      cleanEntryUrl();
+      assert.equal(location.href, new URL(expected, location.origin).href);
+      const count = replacements;
+      cleanEntryUrl();
       assert.equal(
-        window.location.href,
-        "https://example.test/path?board=mine&tag=a",
+        replacements,
+        count,
+        "refresh must leave the clean URL intact",
       );
     }
-    entries[offset].hash = "section";
-    cleanAuthFragment();
-    assert.equal(window.location.hash, "#section");
   } finally {
     delete globalThis.window;
   }

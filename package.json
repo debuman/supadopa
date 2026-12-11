@@ -14,7 +14,8 @@
     "test:unit": "node --test scripts/hardening.test.mjs",
     "test:hardening": "node --env-file-if-exists=.env.test.local scripts/test-hardening.mjs",
     "test:board": "node --env-file-if-exists=.env.test.local scripts/tests/board-browser.mjs",
-    "test:edge": "deno test --allow-env --allow-read --node-modules-dir=none --lock=deno.lock scripts/tests/edge_test.ts"
+    "test:edge": "deno test --allow-env --allow-read --node-modules-dir=none --lock=deno.lock scripts/tests/edge_test.ts",
+    "test:members": "node --env-file-if-exists=.env.test.local scripts/test-members.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
