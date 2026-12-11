@@ -53,6 +53,7 @@ export function endpoint(
         error,
       } = await db.auth.getUser(authorization.slice(7));
       if (error || !user) throw new ApiError(401, "Invalid session");
+      if (user.is_anonymous) throw new ApiError(403, "Member account required");
       const data = await request.json().catch(() => null);
       if (!data || typeof data !== "object" || Array.isArray(data))
         throw new ApiError(400, "Expected JSON object");

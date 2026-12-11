@@ -7,7 +7,7 @@ Deno.serve(
     const query =
       typeof body.query === "string" ? body.query.normalize("NFKC").trim() : "";
     const {
-      only_public = true,
+      only_public = false,
       item_type = null,
       semantic_weight = 1,
       full_text_weight = 1,
@@ -25,6 +25,7 @@ Deno.serve(
       !(semantic_weight || full_text_weight)
     )
       throw new ApiError(400, "Invalid search parameters");
+    if (only_public) return { results: [], latency_ms: 0, interpreted_query: null };
     const interpreted = await interpret(query);
     const { data, error } = await db.rpc("hybrid_search", {
       query_text: interpreted,

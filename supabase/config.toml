@@ -1,7 +1,8 @@
 project_id = "supadopa"
 
 [auth]
-enable_anonymous_sign_ins = true
+enable_anonymous_sign_ins = false
+minimum_password_length = 8
 
 [functions.ingest-item]
 verify_jwt = false
