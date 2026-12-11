@@ -1,3 +1,4 @@
+import { CaptureImage } from "./CaptureImage";
 import {
   ArrowUpRight,
   FileText,
@@ -5,7 +6,7 @@ import {
   Link2,
   Waypoints,
 } from "lucide-react";
-import { imageUrl, type Item } from "./lib/items";
+import { type Item } from "./lib/items";
 const typeIcons = { image: ImageIcon, url: Link2, note: FileText };
 // Only Unicode letters and digits enter the pattern. React renders every
 // matched passage as text, including OCR and content from external pages.
@@ -63,11 +64,11 @@ export function Card({
         <ArrowUpRight size={16} />
       </div>
       {item.image_path && (
-        <img
-          loading="lazy"
-          className="thumbnail"
-          src={imageUrl(item.image_path)}
-          alt={item.title}
+        <CaptureImage
+          id={item.id}
+          path={item.image_path}
+          title={item.title}
+          thumbnail
         />
       )}
       <h3>{highlight(item.title || "Untitled memory", pattern)}</h3>

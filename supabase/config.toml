@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.download-document]
 verify_jwt = false
+
+[functions.read-capture]
+verify_jwt = false

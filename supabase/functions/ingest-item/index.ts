@@ -1,3 +1,4 @@
+import { ownsCaptureKey, imageMime } from "../_shared/capture.ts";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { endpoint, ApiError } from "../_shared/api.ts";
 import {
@@ -43,24 +44,12 @@ Deno.serve(
           .filter(Boolean)
           .join("\n");
       if (!curated && item.item_type === "image") {
-        if (!item.image_path?.startsWith(user.id + "/"))
+        if (!ownsCaptureKey(user.id, item.image_path))
           throw new ApiError(400, "Invalid capture path");
-        const { data: imageUrl } = db.storage
-          .from("captures")
-          .getPublicUrl(item.image_path);
-        const res = await fetch(imageUrl.publicUrl, {
-          signal: AbortSignal.timeout(8000),
-        });
-        const mime = res.headers.get("content-type")?.split(";")[0] || "";
-        if (
-          !res.ok ||
-          !["image/jpeg", "image/png", "image/webp"].includes(mime)
-        )
-          throw new ApiError(
-            422,
-            "Could not read capture (storage HTTP " + res.status + ").",
-          );
-        image = { mime, base64: encodeBase64(await res.arrayBuffer()) };
+        const { data: blob } = await db.storage.from("captures").download(item.image_path);
+        const mime = blob && imageMime(blob);
+        if (!blob || !mime) throw new ApiError(422, "Could not read capture");
+        image = { mime, base64: encodeBase64(await blob.arrayBuffer()) };
       }
       let description;
       try {

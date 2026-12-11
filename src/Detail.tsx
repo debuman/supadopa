@@ -1,7 +1,8 @@
+import { CaptureImage } from "./CaptureImage";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Waypoints } from "lucide-react";
 import { supabase } from "./lib/supabase";
-import { columns, imageUrl, webUrl, type Item } from "./lib/items";
+import { columns, webUrl, type Item } from "./lib/items";
 import { DocumentDownload } from "./DocumentDownload";
 import { Modal } from "./Modal";
 type Related = { id: string; title: string; similarity: number };
@@ -78,7 +79,7 @@ export function Detail({
       {item.item_type === "document" && <DocumentDownload item={item} />}
       <p>{item.summary}</p>
       {item.image_path && (
-        <img src={imageUrl(item.image_path)} alt={item.title} />
+        <CaptureImage id={item.id} path={item.image_path} title={item.title} />
       )}
       <p>{item.content}</p>
       {url && (

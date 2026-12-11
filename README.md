@@ -7,7 +7,7 @@ Save links, notes, screenshots and documents in supadopa, then find them with a 
 1. Open the Live Demo Board. A guest session starts in the background.
 2. Click **Postgres routing**, then move the slider between keyword and semantic search. Each result shows its ranks. Open the routing diagram to explore connected memories.
 3. Paste a screenshot in Quick capture and press Ctrl+Enter (⌘+Enter on macOS). Open the board in a second browser to see the indexing update.
-4. Choose **Share QR** for the audience or **My Vault** for owner-scoped memories. Capture attachments use a public bucket. Anyone holding an image URL can view that image.
+4. Choose **Share QR** for the audience or **My Vault** for owner-scoped memories. Screenshots and document originals use private Storage after cutover. Their readers authorize each request against the current item visibility.
 
 ## Run locally
 
