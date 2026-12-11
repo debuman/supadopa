@@ -1,3 +1,4 @@
+import { cleanAuthFragment } from "./routing";
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { validateFile } from "./attachments";
@@ -38,12 +39,24 @@ export function useVault(
     [],
   );
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      cleanAuthFragment();
+      return;
+    }
+    let active = true;
     const { data } = supabase.auth.onAuthStateChange((_event, s) =>
       setSession(s),
     );
-    void ensureSession().catch(fail);
-    return () => data.subscription.unsubscribe();
+    void supabase.auth.initialize().then(({ error }) => {
+      if (!active) return;
+      if (error) fail(error);
+      cleanAuthFragment();
+      return ensureSession();
+    }).catch(fail);
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
   }, [fail]);
   useEffect(() => {
     if (!supabase || (!live && !user)) return;

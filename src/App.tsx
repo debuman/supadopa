@@ -1,3 +1,4 @@
+import { isLiveBoard, navigateBoard } from "./lib/routing";
 import { siteOrigin } from "./lib/site";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -35,7 +36,7 @@ const types = ["", "url", "note", "image", "document"];
 export default function App() {
   const [share, setShare] = useState(false);
   const [live, setLive] = useState(
-    new URLSearchParams(location.search).get("board") !== "mine",
+    isLiveBoard(new URL(location.href)),
   );
   const [query, setQuery] = useState(""),
     [weight, setWeight] = useState(50),
@@ -102,14 +103,23 @@ export default function App() {
     });
     if (error) vault.fail(error);
   }
-  function switchBoard(value: boolean) {
+  const applyBoard = useCallback((value: boolean) => {
     setFile(null);
     setDraft("");
     setLive(value);
     setQuery("");
     setFilter(0);
     setDetail(null);
-    vault.setError("");
+    report("");
+  }, [report]);
+  useEffect(() => {
+    const restore = () => applyBoard(isLiveBoard(new URL(location.href)));
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [applyBoard]);
+  function switchBoard(value: boolean) {
+    navigateBoard(value);
+    applyBoard(value);
   }
   return (
     <>
