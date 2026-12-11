@@ -46,7 +46,7 @@ Run `npm run test:search` with a configured Supabase URL and publishable key. It
 
 Characters, works and landmarks with clear identifying evidence receive searchable context alongside their original captions. For recognized screen works this can include canonical title, medium, production country and genres. In supadopa, you can describe what you remember in your own words, such as “Help me find an American TV show I watched.” The UI shows the interpreted search subject and context behind matching cards. Quotes, explicit tags, OR and exclusions keep their usual search syntax. The stored television tag also matches `tv` without an AI call.
 
-For a context index upgrade, deploy the migrations and Edge Functions. The maintenance-only `backfill-search-context` function takes a POST with `x-maintenance-token` matching the server-side `CONTEXT_BACKFILL_TOKEN`. Repeat until `empty` is true and remove the temporary secret. It works in bounded batches and returns counts only.
+For a context index upgrade, deploy the migrations and Edge Functions. The maintenance-only `backfill-search-context` function takes a POST with `x-maintenance-token` matching the server-side `CONTEXT_BACKFILL_TOKEN`. After the final batch returns `empty: true`, delete the deployed function with `supabase functions delete backfill-search-context`, then remove `CONTEXT_BACKFILL_TOKEN` from the project secrets. It works in bounded batches and returns counts only.
 
 ## Document capture
 

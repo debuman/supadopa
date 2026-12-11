@@ -1,3 +1,4 @@
+import { maintenanceGate } from "../_shared/maintenance.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import {
   contextualize,
@@ -13,10 +14,13 @@ Deno.serve(async (req) => {
       headers: { "Access-Control-Allow-Methods": "POST, OPTIONS" },
     });
   if (req.method !== "POST") return new Response(null, { status: 405 });
+  const denied = await maintenanceGate(
+    req,
+    Deno.env.get("CONTEXT_BACKFILL_TOKEN"),
+  );
+  if (denied) return denied;
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const token = Deno.env.get("CONTEXT_BACKFILL_TOKEN");
-  if (!key || !token || req.headers.get("x-maintenance-token") !== token)
-    return new Response(null, { status: 401 });
+  if (!key) return new Response(null, { status: 503 });
   const db = createClient(Deno.env.get("SUPABASE_URL")!, key, {
     auth: { persistSession: false },
   });
