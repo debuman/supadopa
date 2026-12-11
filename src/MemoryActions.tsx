@@ -90,7 +90,18 @@ export function MemoryActions({ item, saved, deleted }: Props) {
       const { error } = await supabase!.functions.invoke("delete-memory", {
         body: { item_id: item.id },
       });
-      if (error && error.context?.status !== 404) {
+      if (error?.context?.status === 404) {
+        const remaining = await supabase!
+          .from("items")
+          .select("id")
+          .eq("id", item.id)
+          .maybeSingle();
+        if (!remaining.error && !remaining.data) {
+          deleted();
+          return;
+        }
+      }
+      if (error) {
         setError("Couldn’t delete this memory. Please try again.");
         return;
       }

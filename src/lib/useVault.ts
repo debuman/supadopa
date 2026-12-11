@@ -93,8 +93,13 @@ export function useVault(
               old.filter((p) => !items.some((i) => i.id === p.id)),
             );
           }
-        } catch (e) {
-          if (active) fail(e);
+        } catch {
+          if (active)
+            setError(
+              query.trim()
+                ? "Search is temporarily unavailable. Please try again."
+                : "Couldn’t load your memories. Please refresh to try again.",
+            );
         } finally {
           if (active) setBusy(false);
         }
@@ -124,8 +129,16 @@ export function useVault(
         );
       }
       if (data?.status === "ready") setFlash(id);
+      return data?.status === "ready"
+        ? "Ready to search."
+        : "Your search update is in progress.";
     } catch (e) {
-      fail(e);
+      const message =
+        e instanceof Error
+          ? e.message
+          : "Couldn’t prepare this memory for search.";
+      setError(message);
+      return message;
     } finally {
       refresh((n) => n + 1);
     }
@@ -152,7 +165,7 @@ export function useVault(
       const { error } = await db.storage
         .from(bucket)
         .upload(path, payload, { contentType: mime, cacheControl: "0" });
-      if (error) throw error;
+      if (error) throw new Error("Couldn’t upload the file. Please try again.");
     }
     const match = !file && content.match(/^(https?:\/\/[^\s]+)/i);
     const record = {
@@ -176,7 +189,7 @@ export function useVault(
       .single();
     if (error) {
       if (file) await db.storage.from(bucket).remove([path]);
-      throw error;
+      throw new Error("Couldn’t save this memory. Please try again.");
     }
     setPending((old) => [{ ...(data as Item), owner: s.user.id }, ...old]);
     refresh((n) => n + 1);

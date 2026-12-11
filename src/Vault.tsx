@@ -83,7 +83,10 @@ export default function Vault({ user }: { user: User }) {
           <Brand />
           <details className="account-menu trailing">
             <summary aria-label="Account menu">
-              {user.user_metadata?.full_name || user.email || "Account"}
+              {(typeof user.user_metadata?.full_name === "string" &&
+                user.user_metadata.full_name) ||
+                user.email ||
+                "Account"}
             </summary>
             <div>
               <p>{user.email}</p>

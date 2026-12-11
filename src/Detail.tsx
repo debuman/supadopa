@@ -18,10 +18,11 @@ export function Detail({
   item: Item;
   saved: (item: Item) => void;
   deleted: () => void;
-  retry?: (id: string) => Promise<void>;
+  retry?: (id: string) => Promise<string>;
   close: () => void;
   open: (i: Item) => void;
 }) {
+  const [retryNote, setRetryNote] = useState("");
   const [retrying, setRetrying] = useState(false);
   const [links, setLinks] = useState<Related[]>([]),
     [status, setStatus] = useState(
@@ -71,7 +72,7 @@ export function Detail({
           onClick={async () => {
             setRetrying(true);
             try {
-              await retry(item.id);
+              setRetryNote(await retry(item.id));
             } finally {
               setRetrying(false);
             }
@@ -80,6 +81,7 @@ export function Detail({
           {retrying ? "Preparing…" : "Retry search update"}
         </button>
       )}
+      {retryNote && <p role="status">{retryNote}</p>}
       {item.item_type === "document" && <DocumentDownload item={item} />}
       <p>{item.summary}</p>
       {item.image_path && (
