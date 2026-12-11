@@ -5,7 +5,7 @@ import { siteOrigin } from "./lib/site";
 import { Modal } from "./Modal";
 
 type Mode = "signin" | "signup" | "forgot" | "recover";
-export const minPassword =
+const minPassword =
   Number(import.meta.env.VITE_AUTH_MIN_PASSWORD_LENGTH) || 8;
 const headings: Record<Mode, string> = {
   signin: "Sign in",

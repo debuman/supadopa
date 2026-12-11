@@ -1058,3 +1058,18 @@ footer span:first-child svg {
 .feed {
   padding-bottom: 40px;
 }
+.action-row {
+  display: flex;
+  gap: 8px;
+  margin: 13px 0;
+  flex-wrap: wrap;
+}
+.danger {
+  color: #ffb4a5;
+  border-color: #75534c;
+}
+.feedback {
+  font-size: 13px;
+  color: #a6ddb9;
+  margin-top: 14px;
+}

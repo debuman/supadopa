@@ -27,6 +27,7 @@ export default function Vault({ user }: { user: User }) {
     [filter, setFilter] = useState(0),
     [detail, setDetail] = useState<Item | null>(null);
   const vault = useVault(user.id, query, weight, types[filter]);
+  const [notice, setNotice] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -65,6 +66,7 @@ export default function Vault({ user }: { user: User }) {
     try {
       await vault.capture(draft.trim(), file);
       setFile(null);
+      setNotice("Memory saved.");
       setDraft("");
       setQuery("");
       setFilter(0);
@@ -243,6 +245,11 @@ export default function Vault({ user }: { user: User }) {
             </div>
           </section>
         </div>
+        {notice && (
+          <p role="status" className="feedback">
+            {notice}
+          </p>
+        )}
         {vault.error && (
           <div className="notice" role="alert">
             {vault.error}
@@ -310,6 +317,17 @@ export default function Vault({ user }: { user: User }) {
           key={detail.id}
           item={vault.items.find((i) => i.id === detail.id) ?? detail}
           close={() => setDetail(null)}
+          saved={(item) => {
+            setDetail(null);
+            setNotice("Changes saved.");
+            vault.reload();
+            if (item.status !== "ready") void vault.index(item.id);
+          }}
+          deleted={() => {
+            setDetail(null);
+            setNotice("Memory deleted.");
+            vault.reload();
+          }}
           retry={vault.index}
           open={setDetail}
         />

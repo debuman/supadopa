@@ -1,3 +1,4 @@
+import { MemoryActions } from "./MemoryActions";
 import { CaptureImage } from "./CaptureImage";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Waypoints } from "lucide-react";
@@ -11,8 +12,12 @@ export function Detail({
   close,
   open,
   retry,
+  saved,
+  deleted,
 }: {
   item: Item;
+  saved: (item: Item) => void;
+  deleted: () => void;
   retry?: (id: string) => Promise<void>;
   close: () => void;
   open: (i: Item) => void;
@@ -58,7 +63,8 @@ export function Detail({
     <Modal label={item.title || "Memory"} close={close}>
       <div className="eyebrow">{item.item_type}</div>
       <h2>{item.title}</h2>
-      {retry && item.status === "failed" && (
+      <MemoryActions item={item} saved={saved} deleted={deleted} />
+      {retry && item.status !== "ready" && (
         <button
           className="header-btn"
           disabled={retrying}
@@ -71,7 +77,7 @@ export function Detail({
             }
           }}
         >
-          {retrying ? "Indexing…" : "Retry indexing"}
+          {retrying ? "Preparing…" : "Retry search update"}
         </button>
       )}
       {item.item_type === "document" && <DocumentDownload item={item} />}
