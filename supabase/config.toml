@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.cleanup-guests]
 verify_jwt = false
+
+[functions.delete-memory]
+verify_jwt = false
