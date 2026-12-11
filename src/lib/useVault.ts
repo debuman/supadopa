@@ -47,12 +47,20 @@ export function useVault(
     const { data } = supabase.auth.onAuthStateChange((_event, s) =>
       setSession(s),
     );
-    void supabase.auth.initialize().then(({ error }) => {
-      if (!active) return;
-      if (error) fail(error);
-      cleanAuthFragment();
-      return ensureSession();
-    }).catch(fail);
+    const initialize = async () => {
+      try {
+        const { error } = await supabase!.auth.initialize();
+        if (active && error) fail(error);
+      } catch (error) {
+        if (active) fail(error);
+      } finally {
+        if (active) cleanAuthFragment();
+      }
+      if (active) await ensureSession();
+    };
+    void initialize().catch((error) => {
+      if (active) fail(error);
+    });
     return () => {
       active = false;
       data.subscription.unsubscribe();
@@ -149,16 +157,23 @@ export function useVault(
 
   async function index(id: string) {
     try {
-      const { error } = await supabase!.functions.invoke("ingest-item", {
+      const { data, error } = await supabase!.functions.invoke("ingest-item", {
         body: { item_id: id },
       });
       if (error) {
+        const wait = error.context?.headers?.get("Retry-After");
+        if (error.context?.status === 429 && wait)
+          throw new Error(
+            "Indexing limit reached. Open this memory and retry in " +
+              wait +
+              " seconds.",
+          );
         const detail = await error.context?.json?.().catch(() => null);
         throw new Error(
           detail?.error || "Indexing failed. Open the memory to retry.",
         );
       }
-      setFlash(id);
+      if (data?.status === "ready") setFlash(id);
     } catch (e) {
       fail(e);
     } finally {
@@ -189,7 +204,7 @@ export function useVault(
         file.type === mime ? file : file.slice(0, file.size, mime);
       const { error } = await db.storage
         .from(bucket)
-        .upload(path, payload, { contentType: mime });
+        .upload(path, payload, { contentType: mime, cacheControl: "0" });
       if (error) throw error;
     }
     const match = !file && content.match(/^(https?:\/\/[^\s]+)/i);

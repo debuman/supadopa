@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.read-capture]
 verify_jwt = false
+
+[functions.cleanup-guests]
+verify_jwt = false

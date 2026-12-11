@@ -9,12 +9,14 @@ const headers = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers":
     "authorization, apikey, x-client-info, content-type",
+  "Access-Control-Expose-Headers": "Retry-After",
   "Content-Type": "application/json",
 };
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public retryAfter?: number,
   ) {
     super(message);
   }
@@ -24,6 +26,7 @@ export function endpoint(
     data: Record<string, unknown>,
     db: SupabaseClient,
     user: User,
+    request: Request,
   ) => Promise<unknown>,
 ) {
   return async (request: Request) => {
@@ -53,15 +56,19 @@ export function endpoint(
       const data = await request.json().catch(() => null);
       if (!data || typeof data !== "object" || Array.isArray(data))
         throw new ApiError(400, "Expected JSON object");
-      const result = await handler(data, db, user);
+      const result = await handler(data, db, user, request);
       if (result instanceof Response) {
         result.headers.set("Access-Control-Allow-Origin", "*");
         return result;
       }
       return respond(result);
     } catch (err) {
-      if (err instanceof ApiError)
-        return respond({ error: err.message }, err.status);
+      if (err instanceof ApiError) {
+        const response = respond({ error: err.message }, err.status);
+        if (err.retryAfter)
+          response.headers.set("Retry-After", String(err.retryAfter));
+        return response;
+      }
       console.error(
         "Request failed",
         err instanceof Error ? err.name : "Unknown error",

@@ -30,7 +30,7 @@ Enable anonymous sign-ins on the hosted project. Configure the GitHub provider w
 
 Configure `GEMINI_API_KEY` or `OPENAI_API_KEY` as an Edge Function secret. The deployed project uses `GEMINI_MODEL=gemini-3.5-flash-lite`. The database stores `vector(384)`. Both Supabase `gte-small` and OpenAI `text-embedding-3-small` must return 384 dimensions. Stored items and incoming queries must use the same provider and model before semantic search is served. To switch embedding models, set `EMBEDDING_PROVIDER=openai`, supply an OpenAI key, and re-embed the corpus before serving queries with the new model.
 
-The seed command uploads two original diagrams and indexes twelve curated memories using the same embedding helper as visitor captures. It saves a guest session in the ignored `.seed-session/` directory so interrupted runs can resume.
+Set the target project’s server-only `SUPABASE_SERVICE_ROLE_KEY` in the seed process. The seed command protects the catalog rows from guest cleanup, uploads two original diagrams and indexes twelve curated memories using the same embedding helper as visitor captures. It saves a guest session under the project hostname in the ignored `.seed-session/` directory so interrupted runs can resume.
 
 ## Deploy
 
@@ -55,3 +55,11 @@ Choose **Attach file** or drop a PDF, TXT, Markdown, CSV, TSV, JSON, or LOG file
 The **Documents** tab filters search results. A document keeps its original filename as its title. Open a card to read the extracted text or download the original bytes. Original documents use a private Storage bucket. Other visitors can read an original only while its matching memory is public.
 
 The search index covers up to 60,000 document characters, the first 60 PDF pages, and up to eight pages requiring OCR. The detail view reports partial indexing. Run `npm run test:documents` to exercise extraction, keyword search, downloads, error handling and Storage permissions on temporary files. Set `TEST_SCAN_PDF` to an image-only PDF containing the word “blueprint” to include an OCR check.
+
+## Ingestion and guest retention
+
+Each indexing attempt acquires a ten-minute item lease before paid work. PostgreSQL reserves UTC minute/day budgets for the user (24/100 attempts), ingress IP (60/300) and all public-board visitors combined (20/160). Vision has separate minute/day budgets of 8/32, 24/96 and 12/48 units respectively. A screenshot costs one vision unit. PDF OCR costs one unit per selected page and sends at most eight copied pages. A rejected reservation returns HTTP 429 and a Retry-After value in seconds.
+
+Set a random server-only `INGEST_IP_SALT`. Configure `INGEST_IP_HEADER=cf-connecting-ip` only behind a gateway that overwrites that header, or `x-forwarded-for` when the last trusted hop appends the validated client address. Unconfigured or unavailable addresses share a single conservative bucket. The ledger stores salted IP digests.
+
+The scheduled `cleanup-guests` function expires up to 50 non-seeded items older than 30 days belonging to currently anonymous users per call. It removes up to 50 unreferenced attachments via the Storage API after a 30-minute upload grace period. It retries unfinished Storage batches on lease expiry. Set a separate `GUEST_CLEANUP_TOKEN` and enable scheduling after marking the catalog seeds.
