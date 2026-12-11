@@ -69,12 +69,17 @@ vercel deploy --prod
 
 ## 4. Apply the private bucket migration last
 
+After the new frontend and authenticated readers pass the smoke test, switch the bucket to private through the Storage API. This preserves its file-size and MIME restrictions. Then apply migration 011 to align direct read policies and record the change in migration history. The SQL-only rehearsal continued to serve a warmed URL from the CDN. The production cutover used the Storage API first and denied all five original screenshot URLs at verification.
+
 ```sh
 cp supabase/migrations/011_private_captures.sql "$STAGE_DIR/supabase/migrations/"
 supabase db push --workdir "$STAGE_DIR" --remote="$REF" --dry-run
+node --env-file="$TARGET_ENV" scripts/capture-cutover.mjs --make-private
 supabase db push --workdir "$STAGE_DIR" --remote="$REF"
-node --env-file="$TARGET_ENV" scripts/capture-cutover.mjs --purge
-node --env-file="$TARGET_ENV" scripts/capture-cutover.mjs --verify
+if ! node --env-file="$TARGET_ENV" scripts/capture-cutover.mjs --verify; then
+  node --env-file="$TARGET_ENV" scripts/capture-cutover.mjs --purge
+  node --env-file="$TARGET_ENV" scripts/capture-cutover.mjs --verify
+fi
 ```
 
 The dry run should list **only 011**. A CDN can still serve previously cached public responses after Storage starts denying fresh public URLs. The probe uses the original seeded URLs warmed in step 3. If the project does not support bucket purge (HTTP 403), leave the bucket private, allow the previous cache lifetime to elapse, and repeat `--verify`. Require an access-denied response on the exact old URL. Also check a known previously served private capture wherever its old URL was used. A new query string or a fresh object misses the old cache entry. Copies already saved by a browser or user cannot be withdrawn. [Supabase CDN behavior](https://supabase.com/docs/guides/storage/cdn/smart-cdn)
