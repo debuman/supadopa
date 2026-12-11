@@ -807,3 +807,28 @@ footer span:first-child svg {
 .memory mark{background:#214130;color:#baf6d3;border-radius:2px}
 .search-interpretation{color:var(--muted);font-size:12px;margin-top:9px}.search-interpretation strong{color:#d4eddf;font-weight:500}
 .capture-type button {display:inline-flex;align-items:center;gap:6px;letter-spacing:0}
+
+.trailing { margin-left:auto }
+.landing { min-height:100svh; display:flex; flex-direction:column }
+.landing main { width:100%; flex:1 }
+.landing-hero { display:grid; grid-template-columns:1.1fr 1fr; gap:clamp(28px,6vw,95px); align-items:center; padding:clamp(48px,8vw,115px) 0 }
+.landing h1 { font-size:clamp(54px,6.8vw,100px); line-height:.99; font-weight:590; letter-spacing:-.073em }
+.landing h1 em { font-style:normal; color:#a2e1ba }
+.landing-hero section > p { max-width:460px; font-size:clamp(15px,1.35vw,19px); color:#b3b8b4; line-height:1.65; margin:25px 0 }
+.landing .primary { padding:12px 19px; font-size:14px }
+.preview-card { background:#131713; border:1px solid #374239; border-radius:14px; padding:24px; box-shadow:0 20px 80px #12221955 }
+.preview-title,.preview-results article { display:flex; align-items:center; gap:13px }
+.preview-title { font-size:14px; font-weight:600; margin-bottom:16px }
+.preview-title svg,.features svg { color:#8ad9aa }
+.preview-results { min-height:228px }
+.preview-results article { border-bottom:1px solid #303531; padding:13px 0 }
+.preview-results article:last-child { border:0 }
+.preview-results svg { color:#a2b2a4; flex:none }
+.preview-results h3,.features h2 { font-weight:570 }
+.preview-results small { font:10px var(--mono); color:#9faf9f }
+.preview-results p,.features p { color:var(--muted); font-size:13px; line-height:1.5 }
+.features { display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--line); padding:32px 0; gap:30px }
+.features h2 { margin:13px 0 6px; font-size:18px; letter-spacing:-.02em }
+.landing footer { width:100%; padding-block:20px; font:12px "Inter Variable",sans-serif }
+.landing footer button { margin-left:18px }
+@media(max-width:750px) { .landing-hero,.features { grid-template-columns:1fr } .features {gap:22px} .preview-card { padding:17px } }

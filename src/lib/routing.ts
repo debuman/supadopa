@@ -31,3 +31,11 @@ export function cleanAuthFragment() {
   url.hash = "";
   window.history.replaceState(window.history.state, "", url);
 }
+
+export function cleanEntryUrl() {
+  cleanAuthFragment();
+  const url = new URL(window.location.href);
+  if (["mine", "live"].includes(url.searchParams.get("board") ?? "")) url.searchParams.delete("board");
+  for (const key of ["code", "error", "error_code", "error_description"]) url.searchParams.delete(key);
+  if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+}
