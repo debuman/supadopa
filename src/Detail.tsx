@@ -20,9 +20,7 @@ export function Detail({
   const [retrying, setRetrying] = useState(false);
   const [links, setLinks] = useState<Related[]>([]),
     [status, setStatus] = useState(
-      supabase
-        ? "Finding connections…"
-        : "Connect Supabase to see related memories.",
+      supabase ? "Finding connections…" : "Connections are unavailable.",
     );
   useEffect(() => {
     let active = true;
@@ -79,7 +77,11 @@ export function Detail({
       {item.item_type === "document" && <DocumentDownload item={item} />}
       <p>{item.summary}</p>
       {item.image_path && (
-        <CaptureImage id={item.id} path={item.image_path} title={item.title} />
+        <CaptureImage
+          id={item.id}
+          path={item.image_path}
+          title={item.title ?? "Screenshot"}
+        />
       )}
       <p>{item.content}</p>
       {url && (
@@ -93,7 +95,7 @@ export function Detail({
         ))}
       </div>
       <h3>
-        <Waypoints size={16} /> Connected Memories
+        <Waypoints size={16} /> Related memories
       </h3>
       {links.length ? (
         links.map((link) => (
@@ -103,7 +105,6 @@ export function Detail({
             onClick={() => follow(link.id)}
           >
             {link.title}
-            <small>{Math.round(link.similarity * 100)}% similar</small>
           </button>
         ))
       ) : (

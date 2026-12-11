@@ -1,17 +1,14 @@
-import { cleanAuthFragment } from "./routing";
 import { useCallback, useEffect, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
 import { validateFile } from "./attachments";
-import { columns, examples, type Item } from "./items";
+import { columns, type Item } from "./items";
 import { supabase, ensureSession } from "./supabase";
 
 export function useVault(
-  live: boolean,
+  user: string,
   query: string,
   weight: number,
   type: string,
 ) {
-  const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState("");
   const [version, refresh] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -19,14 +16,11 @@ export function useVault(
     key: string;
     items: Item[];
     interpreted: string | null;
-    ms: number | null;
   } | null>(null);
   const [pending, setPending] = useState<(Item & { owner: string })[]>([]);
   const [flash, setFlash] = useState("");
-  const user = session?.user.id;
   const key = JSON.stringify([
-    live,
-    live ? "" : user,
+    user,
     query.trim(),
     query.trim() ? weight : 0,
     type,
@@ -39,79 +33,39 @@ export function useVault(
     [],
   );
   useEffect(() => {
-    if (!supabase) {
-      cleanAuthFragment();
-      return;
-    }
-    let active = true;
-    const { data } = supabase.auth.onAuthStateChange((_event, s) =>
-      setSession(s),
-    );
-    const initialize = async () => {
-      try {
-        const { error } = await supabase!.auth.initialize();
-        if (active && error) fail(error);
-      } catch (error) {
-        if (active) fail(error);
-      } finally {
-        if (active) cleanAuthFragment();
-      }
-      if (active) await ensureSession();
-    };
-    void initialize().catch((error) => {
-      if (active) fail(error);
-    });
-    return () => {
-      active = false;
-      data.subscription.unsubscribe();
-    };
-  }, [fail]);
-  useEffect(() => {
-    if (!supabase || (!live && !user)) return;
-    const channel = supabase
-      .channel("board-" + (live ? "live" : user))
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "items",
-          filter: live ? "is_public=eq.true" : "user_id=eq." + user,
-        },
-        (event) => {
-          if ("status" in event.new && event.new.status === "ready")
-            setFlash(event.new.id);
-          refresh((n) => n + 1);
-        },
-      )
-      .subscribe((s) => {
-        if (s === "SUBSCRIBED") refresh((n) => n + 1);
+    const db = supabase!;
+    const channel = db
+      .channel("vault:" + user, { config: { private: true } })
+      .on("broadcast", { event: "changed" }, ({ payload }) => {
+        if (payload.status === "ready" && payload.operation !== "DELETE")
+          setFlash(payload.id);
+        refresh((n) => n + 1);
+      })
+      .subscribe((state) => {
+        if (state === "SUBSCRIBED") refresh((n) => n + 1);
       });
     return () => {
-      void supabase!.removeChannel(channel);
+      void db.removeChannel(channel);
     };
-  }, [live, user]);
+  }, [user]);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    if (!supabase || (!live && !user)) return;
+
     const timer = setTimeout(
       async () => {
         setBusy(true);
         try {
           const db = supabase!;
           let interpreted: string | null = null;
-          let items: Item[],
-            ms: number | null = null;
+          let items: Item[];
           if (query.trim()) {
-            await ensureSession();
-            if (!active) return;
             const { data, error } = await db.functions.invoke("search-items", {
               signal: controller.signal,
               body: {
                 query: query.trim(),
                 item_type: type || null,
-                only_public: live,
+                only_public: false,
                 semantic_weight: weight / 100,
                 full_text_weight: 1 - weight / 100,
               },
@@ -119,14 +73,13 @@ export function useVault(
             if (error) throw error;
             items = data.results;
             interpreted = data.interpreted_query ?? null;
-            ms = data.latency_ms;
           } else {
             let request = db
               .from("items")
               .select(columns)
-              .eq("is_public", live);
+              .eq("is_public", false)
+              .eq("user_id", user);
             if (type) request = request.eq("item_type", type);
-            if (!live) request = request.eq("user_id", user!);
             const { data, error } = await request
               .order("created_at", { ascending: false })
               .limit(100)
@@ -135,7 +88,7 @@ export function useVault(
             items = data as Item[];
           }
           if (active) {
-            store({ key, items, ms, interpreted });
+            store({ key, items, interpreted });
             setPending((old) =>
               old.filter((p) => !items.some((i) => i.id === p.id)),
             );
@@ -153,7 +106,7 @@ export function useVault(
       active = false;
       controller.abort();
     };
-  }, [key, query, live, user, weight, type, version, fail]);
+  }, [key, query, user, weight, type, version, fail]);
 
   async function index(id: string) {
     try {
@@ -164,13 +117,10 @@ export function useVault(
         const wait = error.context?.headers?.get("Retry-After");
         if (error.context?.status === 429 && wait)
           throw new Error(
-            "Indexing limit reached. Open this memory and retry in " +
-              wait +
-              " seconds.",
+            "Your memory is saved. You can try again in " + wait + " seconds.",
           );
-        const detail = await error.context?.json?.().catch(() => null);
         throw new Error(
-          detail?.error || "Indexing failed. Open the memory to retry.",
+          "Your memory was saved. Open it to try preparing it for search again.",
         );
       }
       if (data?.status === "ready") setFlash(id);
@@ -181,13 +131,10 @@ export function useVault(
     }
   }
   async function capture(content: string, file?: File | null) {
-    const db = supabase;
-    if (!db)
-      throw new Error(
-        "Connect Supabase to capture a memory. You can explore the sample board now.",
-      );
+    const db = supabase!;
     const s = await ensureSession();
-    if (!s) throw new Error("A guest session is required.");
+    if (!s || s.user.id !== user)
+      throw new Error("Please sign in again to save this memory.");
     const id = crypto.randomUUID();
     const kind = file ? validateFile(file) : null;
     const bucket = kind === "document" ? "documents" : "captures";
@@ -211,7 +158,7 @@ export function useVault(
     const record = {
       id,
       user_id: s.user.id,
-      is_public: live,
+      is_public: false,
       content,
       source_url: match ? match[1] : null,
       image_path: kind === "image" ? path : null,
@@ -235,43 +182,27 @@ export function useVault(
     refresh((n) => n + 1);
     void index(data.id);
   }
-  const sample = !supabase && live;
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const sampleItems = examples
-    .filter((item) => !type || item.item_type === type)
-    .map((item) => {
-      const text = [item.title, item.summary, item.content, ...item.tags]
-        .join(" ")
-        .toLowerCase();
-      return { item, score: terms.filter((t) => text.includes(t)).length };
-    })
-    .filter((x) => !terms.length || x.score)
-    .sort((a, b) => b.score - a.score)
-    .map((x) => x.item);
   const current = snapshot?.key === key ? snapshot : null;
-  const items = sample ? sampleItems : (current?.items ?? []);
+  const items = current?.items ?? [];
   return {
-    session,
+    reload: () => refresh((n) => n + 1),
     items: [
       ...pending.filter(
         (p) =>
           (!type || p.item_type === type) &&
           p.owner === user &&
-          p.is_public === live &&
           !query &&
           !items.some((i) => p.id === i.id),
       ),
       ...items,
     ],
-    ms: current?.ms ?? null,
     interpreted: current?.interpreted ?? null,
     error,
     setError,
     fail,
-    busy,
+    busy: busy || (!current && !error),
     capture,
     index,
     flash,
-    sample,
   };
 }

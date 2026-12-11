@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ensureSession, supabase } from "./lib/supabase";
+import { ensureSession } from "./lib/supabase";
 
 export function CaptureImage({
   id,
@@ -13,14 +13,12 @@ export function CaptureImage({
   thumbnail?: boolean;
 }) {
   const element = useRef<HTMLImageElement>(null);
-  const sample = !supabase && path.startsWith("/samples/");
   const [loaded, setLoaded] = useState<{
     id: string;
     path: string;
     url: string;
   } | null>(null);
   useEffect(() => {
-    if (sample) return;
     const controller = new AbortController();
     let objectUrl: string | undefined;
     async function load() {
@@ -69,12 +67,9 @@ export function CaptureImage({
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [id, path, sample, thumbnail]);
-  const src = sample
-    ? path
-    : loaded?.id === id && loaded.path === path
-      ? loaded.url
-      : undefined;
+  }, [id, path, thumbnail]);
+  const src =
+    loaded?.id === id && loaded.path === path ? loaded.url : undefined;
   return (
     <img
       ref={element}

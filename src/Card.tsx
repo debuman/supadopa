@@ -4,7 +4,6 @@ import {
   FileText,
   Image as ImageIcon,
   Link2,
-  Waypoints,
 } from "lucide-react";
 import { type Item } from "./lib/items";
 const typeIcons = { image: ImageIcon, url: Link2, note: FileText };
@@ -67,7 +66,7 @@ export function Card({
         <CaptureImage
           id={item.id}
           path={item.image_path}
-          title={item.title}
+          title={item.title ?? "Screenshot"}
           thumbnail
         />
       )}
@@ -76,8 +75,8 @@ export function Card({
       {item.status !== "ready" && (
         <small className={"state " + item.status}>
           {item.status === "processing"
-            ? "Indexing with Edge AI…"
-            : "Indexing failed"}
+            ? "Preparing for search…"
+            : "Search update needs attention"}
         </small>
       )}
       <div className="tags">
@@ -85,18 +84,6 @@ export function Card({
           <span key={t}>#{t}</span>
         ))}
       </div>
-      {(item.semantic_rank || item.keyword_rank) && (
-        <small className="rank">
-          <Waypoints size={12} />
-          {item.match_reason && item.match_reason !== "Semantic" && (
-            <span>{item.match_reason} · </span>
-          )}
-          {item.semantic_rank
-            ? "Semantic #" + item.semantic_rank
-            : "No semantic rank"}{" "}
-          · {item.keyword_rank ? "Keyword #" + item.keyword_rank : "0 kw match"}
-        </small>
-      )}
     </button>
   );
 }
