@@ -28,7 +28,7 @@ npm run seed
 
 Enable anonymous sign-ins on the hosted project. Configure the GitHub provider with its client ID and secret, the deployed site URL and a production redirect allowlist. Use the project's `/auth/v1/callback` URL for the GitHub OAuth application.
 
-Configure `GEMINI_API_KEY` or `OPENAI_API_KEY` as an Edge Function secret. The deployed project uses `GEMINI_MODEL=gemini-3.5-flash-lite`. The embedding helper uses Supabase `gte-small`. To switch embedding models, set `EMBEDDING_PROVIDER=openai`, supply an OpenAI key, and re-embed the corpus before serving queries with the new model.
+Configure `GEMINI_API_KEY` or `OPENAI_API_KEY` as an Edge Function secret. The deployed project uses `GEMINI_MODEL=gemini-3.5-flash-lite`. The database stores `vector(384)`. Both Supabase `gte-small` and OpenAI `text-embedding-3-small` must return 384 dimensions. Stored items and incoming queries must use the same provider and model before semantic search is served. To switch embedding models, set `EMBEDDING_PROVIDER=openai`, supply an OpenAI key, and re-embed the corpus before serving queries with the new model.
 
 The seed command uploads two original diagrams and indexes twelve curated memories using the same embedding helper as visitor captures. It saves a guest session in the ignored `.seed-session/` directory so interrupted runs can resume.
 
