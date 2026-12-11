@@ -7,7 +7,7 @@ const legacy = new URLSearchParams(location.hash.slice(1)).has("access_token");
 export const supabase =
   url && key
     ? createClient(url, key, {
-        auth: { flowType: legacy ? "implicit" : "pkce" },
+        auth: { flowType: "pkce", detectSessionInUrl: !legacy },
       })
     : null;
 

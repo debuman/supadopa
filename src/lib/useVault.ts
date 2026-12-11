@@ -119,11 +119,27 @@ export function useVault(
         body: { item_id: id },
       });
       if (error) {
-        const wait = error.context?.headers?.get("Retry-After");
-        if (error.context?.status === 429 && wait)
+        if (error.context?.status === 429) {
+          const seconds = Number(error.context.headers.get("Retry-After"));
+          let when = "in a few minutes";
+          if (seconds > 0 && seconds < 60) when = "in a minute";
+          else if (seconds >= 60 && seconds < 3600) {
+            const minutes = Math.ceil(seconds / 60);
+            when = "in " + minutes + (minutes === 1 ? " minute" : " minutes");
+          } else if (seconds >= 3600 && seconds <= 86400) {
+            const time = new Intl.DateTimeFormat("en", {
+              weekday: "short",
+              hour: "numeric",
+              minute: "2-digit",
+            });
+            when = "after " + time.format(Date.now() + seconds * 1000);
+          }
           throw new Error(
-            "Your memory is saved. You can try again in " + wait + " seconds.",
+            "Your memory is saved. Open it and retry the search update " +
+              when +
+              ".",
           );
+        }
         throw new Error(
           "Your memory was saved. Open it to try preparing it for search again.",
         );

@@ -50,14 +50,32 @@ export function useAccount() {
         if (!active) return;
         const type = url.searchParams.get("type");
         const token_hash = url.searchParams.get("token_hash");
-        let emailError = false;
-        if (token_hash) {
+        const legacy = new URLSearchParams(url.hash.slice(1));
+        let callbackError = false;
+        if (legacy.has("access_token")) {
+          // Restore an already-issued implicit link without changing how the SDK
+          // initiates the next sign-in in this tab. setSession validates the session.
+          const restored = await db.auth.setSession({
+            access_token: legacy.get("access_token") ?? "",
+            refresh_token: legacy.get("refresh_token") ?? "",
+          });
+          callbackError = Boolean(restored.error);
+          if (
+            active &&
+            legacy.get("type") === "recovery" &&
+            restored.data.user &&
+            !restored.data.user.is_anonymous
+          ) {
+            sessionStorage.setItem(recoveryKey, restored.data.user.id);
+            setRecovery(true);
+          }
+        } else if (token_hash) {
           if (type === "signup" || type === "email" || type === "recovery") {
             const verified = await db.auth.verifyOtp({ type, token_hash });
-            emailError = Boolean(verified.error);
-          } else emailError = true;
+            callbackError = Boolean(verified.error);
+          } else callbackError = true;
         }
-        if (active && (hasError || init.error || emailError))
+        if (active && (hasError || init.error || callbackError))
           setError("This sign-in link could not be used. Please try again.");
         const { data } = await db.auth.getSession();
         if (active && data.session && !data.session.user.is_anonymous)
