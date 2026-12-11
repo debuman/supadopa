@@ -1,19 +1,11 @@
 // Slow staging check against actual Storage timestamps and the deployed cleanup worker.
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
-import { createClient } from "@supabase/supabase-js";
-import { target } from "../test-target.mjs";
-const options = { auth: { persistSession: false, autoRefreshToken: false } };
+import { admin, target, createTestMembers } from "../test-target.mjs";
 const pub = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-const guest = createClient(target.origin, pub, options);
-const admin = createClient(
-  target.origin,
-  process.env.SUPABASE_SERVICE_ROLE_KEY,
-  options,
-);
-const { data, error } = await guest.auth.signInAnonymously();
-assert.ifError(error);
-const key = data.user.id + "/" + crypto.randomUUID();
+await using fixture = await createTestMembers(1);
+const [{ db: member, id }] = fixture.members;
+const key = id + "/" + crypto.randomUUID();
 const bucket = admin.storage.from("documents");
 async function cleanup() {
   const res = await fetch(target.origin + "/functions/v1/cleanup-guests", {
@@ -28,7 +20,7 @@ async function cleanup() {
 try {
   assert.ifError(
     (
-      await guest.storage
+      await member.storage
         .from("documents")
         .upload(
           key,
@@ -44,10 +36,9 @@ try {
   await delay(30 * 60 * 1000 + 5000);
   await cleanup();
   // Listing checks object existence without reusing previously downloaded bytes.
-  const { data: remaining, error: listError } = await bucket.list(
-    data.user.id,
-    { search: key.split("/")[1] },
-  );
+  const { data: remaining, error: listError } = await bucket.list(id, {
+    search: key.split("/")[1],
+  });
   assert.ifError(listError);
   assert.equal(remaining.length, 0);
   console.log(
@@ -55,5 +46,4 @@ try {
   );
 } finally {
   assert.ifError((await bucket.remove([key])).error);
-  assert.ifError((await admin.auth.admin.deleteUser(data.user.id)).error);
 }

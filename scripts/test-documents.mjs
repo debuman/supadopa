@@ -1,15 +1,6 @@
-import "./test-target.mjs";
-// Exercise the deployed functions with disposable documents, using user credentials.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createClient } from "@supabase/supabase-js";
-function client() {
-  return createClient(
-    process.env.VITE_SUPABASE_URL,
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
-}
+import { admin, createTestMembers } from "./test-target.mjs";
 function pdf(text) {
   const stream = "BT /F1 16 Tf 40 700 Td (" + text + ") Tj ET";
   const objects = [
@@ -38,14 +29,10 @@ function pdf(text) {
       "\n%%EOF",
   );
 }
-const db = client(),
-  guest = client(),
-  ids = [],
+await using fixture = await createTestMembers(2);
+const [{ db, id: uid }, { db: other }] = fixture.members;
+const ids = [],
   paths = [];
-const auth = await db.auth.signInAnonymously();
-assert.ifError(auth.error);
-assert.ifError((await guest.auth.signInAnonymously()).error);
-const uid = auth.data.user.id;
 async function upload(name, bytes) {
   const id = crypto.randomUUID(),
     path = uid + "/" + id;
@@ -159,7 +146,7 @@ try {
     });
     assert.ifError(original.error);
     assert.deepEqual(Buffer.from(await original.data.arrayBuffer()), bytes);
-    assert.ok((await guest.storage.from("documents").download(path)).error);
+    assert.ok((await other.storage.from("documents").download(path)).error);
     console.log(
       "PASS",
       name,
@@ -179,30 +166,52 @@ try {
   }
   const id = ids[0],
     path = paths[0];
-  assert.ifError(
-    (await db.from("items").update({ is_public: true }).eq("id", id)).error,
+  for (const visible of [false, true, false]) {
+    assert.ifError(
+      (
+        await admin
+          .from("items")
+          .update({ is_public: visible })
+          .eq("id", id)
+          .select("id")
+          .single()
+      ).error,
+    );
+    assert.ok((await other.storage.from("documents").download(path)).error);
+    const hidden = await other.functions.invoke("download-document", {
+      body: { item_id: id },
+    });
+    assert.equal(hidden.error?.context?.status, 404);
+    const own = await db.functions.invoke("download-document", {
+      body: { item_id: id },
+    });
+    assert.ifError(own.error);
+    assert.deepEqual(Buffer.from(await own.data.arrayBuffer()), fixtures[0][1]);
+  }
+  console.log(
+    "PASS only the owner can download a document across legacy visibility changes",
   );
-  assert.ok((await guest.storage.from("documents").download(path)).error);
-  assert.ifError(
-    (
-      await guest.functions.invoke("download-document", {
-        body: { item_id: id },
-      })
-    ).error,
+  const deletion = await db.functions.invoke("delete-memory", {
+    body: { item_id: id },
+  });
+  assert.ifError(deletion.error);
+  const remaining = await admin.storage
+    .from("documents")
+    .list(uid, { search: id });
+  assert.ifError(remaining.error);
+  assert.ok(
+    !remaining.data.some((file) => file.name === id),
+    "delete-memory must remove the original file",
   );
-  assert.ifError(
-    (await db.from("items").update({ is_public: false }).eq("id", id)).error,
+  for (const name of ["download-document", "ingest-item"]) {
+    const unavailable = await db.functions.invoke(name, {
+      body: { item_id: id },
+    });
+    assert.equal(unavailable.error?.context?.status, 404);
+  }
+  console.log(
+    "PASS deleting a document removes its original file and rejects further reads and ingestion",
   );
-  assert.ok((await guest.storage.from("documents").download(path)).error);
-  assert.equal(
-    (
-      await guest.functions.invoke("download-document", {
-        body: { item_id: id },
-      })
-    ).error?.context?.status,
-    404,
-  );
-  console.log("PASS original access follows board visibility");
 } finally {
   if (paths.length)
     assert.ifError((await db.storage.from("documents").remove(paths)).error);

@@ -11,13 +11,6 @@
           "value": "supadupa-pied.vercel.app"
         }
       ],
-      "missing": [
-        {
-          "type": "query",
-          "key": "board",
-          "value": "mine"
-        }
-      ],
       "destination": "https://supadopa-app.vercel.app/",
       "permanent": false
     }

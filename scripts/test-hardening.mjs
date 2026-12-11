@@ -1,24 +1,17 @@
 // Run on a disposable project. The cleanup endpoint processes a whole bounded batch.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createClient } from "@supabase/supabase-js";
-import { target } from "./test-target.mjs";
+import {
+  admin,
+  target,
+  createTestMembers,
+  withLegacyGuest,
+} from "./test-target.mjs";
 
-const client = (key) =>
-  createClient(target.origin, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-const admin = client(process.env.SUPABASE_SERVICE_ROLE_KEY);
 const pub = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-const owner = client(pub),
-  visitor = client(pub);
-const uid = async (db) => {
-  const result = await db.auth.signInAnonymously();
-  assert.ifError(result.error);
-  return result.data.user.id;
-};
-const ownerId = await uid(owner),
-  visitorId = await uid(visitor);
+await using fixture = await createTestMembers(2);
+const [{ db: owner, id: ownerId }, { db: visitor, id: visitorId }] =
+  fixture.members;
 const ids = [],
   files = [];
 const hostRef = target.hostname.split(".")[0];
@@ -77,7 +70,7 @@ const stageSql = async (query) => {
 };
 const before = process.argv.includes("--before-cutover");
 const bytes = new Uint8Array(
-  await readFile(new URL("../public/samples/routing.png", import.meta.url)),
+  await readFile(new URL("./fixtures/samples/routing.png", import.meta.url)),
 );
 async function upload() {
   const key = ownerId + "/" + crypto.randomUUID() + ".png";
@@ -89,7 +82,19 @@ async function upload() {
   );
   return key;
 }
+const expectedRaw = before ? [200] : [400, 401, 403, 404];
 try {
+  // Snapshot old keys before creating a fixture. Prefer any previously served seed diagrams.
+  const existing = await rows(
+    admin
+      .from("items")
+      .select("image_path,is_seeded")
+      .eq("item_type", "image")
+      .not("image_path", "is", null)
+      .order("is_seeded", { ascending: false })
+      .order("id")
+      .limit(2),
+  );
   const key = await upload();
   const id = await memory({ item_type: "image", image_path: key });
   const read = async (db, expected) => {
@@ -104,30 +109,55 @@ try {
   };
   await read(owner, 200);
   await read(visitor, 404);
-  await rows(owner.from("items").update({ is_public: true }).eq("id", id));
-  await read(visitor, 200);
-  await rows(owner.from("items").update({ is_public: false }).eq("id", id));
-  await read(visitor, 404);
-  const raw = owner.storage.from("captures").getPublicUrl(key).data.publicUrl;
-  assert.equal((await fetch(raw)).ok, before);
-  if (!before)
-    assert.ok((await visitor.storage.from("captures").download(key)).error);
-  const [diagram] = await rows(
+  await rows(
     admin
       .from("items")
-      .select("image_path")
-      .eq("item_type", "image")
-      .eq("is_seeded", true)
-      .order("id")
-      .limit(1),
+      .update({ is_public: true })
+      .eq("id", id)
+      .select("id")
+      .single(),
   );
-  assert.ok(diagram, "Seed the test catalog before cutover verification");
-  const legacy = owner.storage.from("captures").getPublicUrl(diagram.image_path)
-    .data.publicUrl;
-  const warmed = await fetch(legacy);
-  await warmed.body?.cancel();
+  await read(owner, 200);
+  await read(visitor, 404);
+  await rows(
+    admin
+      .from("items")
+      .update({ is_public: false })
+      .eq("id", id)
+      .select("id")
+      .single(),
+  );
+  await read(visitor, 404);
+  const raw = owner.storage.from("captures").getPublicUrl(key).data.publicUrl;
+  const direct = await fetch(raw);
+  await direct.body?.cancel();
+  assert.ok(
+    expectedRaw.includes(direct.status),
+    "Unexpected direct capture response: HTTP " + direct.status,
+  );
+  if (!before)
+    assert.ok((await visitor.storage.from("captures").download(key)).error);
+  const priorStatuses = [];
+  for (const image of existing) {
+    const exact = owner.storage.from("captures").getPublicUrl(image.image_path)
+      .data.publicUrl;
+    const response = await fetch(exact);
+    await response.body?.cancel();
+    console.log(
+      image.is_seeded ? "Legacy seed CDN URL" : "Existing capture CDN URL",
+      "returned HTTP",
+      response.status,
+      response.headers.get("cf-cache-status") ?? "",
+    );
+    priorStatuses.push(response.status);
+  }
+  if (existing.length === 0)
+    console.log(
+      "No pre-existing capture item URL to probe. New fixture's raw URL returned HTTP",
+      direct.status,
+    );
   console.log(
-    "PASS capture reader, owner/public/private transitions and raw URL mode",
+    "PASS capture bytes, member isolation across legacy visibility changes and raw URL mode",
   );
   if (!before) {
     const work = await memory();
@@ -201,54 +231,72 @@ try {
     );
     // A staging-only daily-counter fixture avoids minute-boundary timing races or paid calls.
     await stageSql(`insert into vault_internal.usage values ('user:${ownerId}','ingest','day',date_trunc('day',now(),'UTC'),100)
-      on conflict(scope,class,period,starts_at) do update set used=100`);
+  on conflict(scope,class,period,starts_at) do update set used=100`);
     const limited = await edge("ingest-item", { item_id: await memory() });
     assert.equal(limited.status, 429);
     assert.ok(Number(limited.headers.get("retry-after")) > 0);
     assert.match((await limited.json()).error, /retry/i);
     console.log("PASS claim isolation, vision units, HTTP 429 and Retry-After");
     const old = new Date(Date.now() - 31 * 86400000).toISOString();
-    const expired = await memory({ created_at: old }, admin),
-      seeded = await memory({ created_at: old, is_seeded: true }, admin);
-    assert.ok(
-      (await owner.from("items").update({ is_seeded: true }).eq("id", expired))
-        .error,
-    );
-    assert.ok(
-      (
-        await owner
+    const memberMemory = await memory({ created_at: old }, admin);
+    await withLegacyGuest(async ({ id: archivedGuestId }) => {
+      const expired = await memory(
+          { user_id: archivedGuestId, created_at: old },
+          admin,
+        ),
+        seeded = await memory(
+          { user_id: archivedGuestId, created_at: old, is_seeded: true },
+          admin,
+        );
+      assert.ok(
+        (
+          await owner
+            .from("items")
+            .update({ is_seeded: true })
+            .eq("id", memberMemory)
+        ).error,
+      );
+      assert.ok(
+        (
+          await owner.from("items").insert({
+            user_id: ownerId,
+            item_type: "note",
+            is_seeded: true,
+          })
+        ).error,
+      );
+      const recentOrphan = await upload(),
+        queued = await upload();
+      // Model a previous sweep's durable retry record. Only synthetic UUID keys enter SQL.
+      // Direct Storage operations in this suite always go through the Storage API.
+      await stageSql(
+        `insert into vault_internal.orphans(bucket,name) values ('captures','${queued}')`,
+      );
+      assert.equal((await edge("cleanup-guests", {})).status, 401);
+      const cleaned = await edge("cleanup-guests", {}, owner, {
+        "x-maintenance-token": process.env.GUEST_CLEANUP_TOKEN,
+      });
+      assert.equal(cleaned.status, 200);
+      assert.ok((await cleaned.json()).removed >= 1);
+      const kept = await rows(
+        admin
           .from("items")
-          .insert({ user_id: ownerId, item_type: "note", is_seeded: true })
-      ).error,
-    );
-    const recentOrphan = await upload(),
-      queued = await upload();
-    // Model a previous sweep's durable retry record. Only synthetic UUID keys enter SQL.
-    // Direct Storage operations in this suite always go through the Storage API.
-    await stageSql(
-      `insert into vault_internal.orphans(bucket,name) values ('captures','${queued}')`,
-    );
-    assert.equal((await edge("cleanup-guests", {})).status, 401);
-    const cleaned = await edge("cleanup-guests", {}, owner, {
-      "x-maintenance-token": process.env.GUEST_CLEANUP_TOKEN,
+          .select("id")
+          .in("id", [seeded, expired, memberMemory]),
+      );
+      assert.deepEqual(
+        new Set(kept.map((r) => r.id)),
+        new Set([seeded, memberMemory]),
+      );
+      assert.ok((await owner.storage.from("captures").download(queued)).error);
+      assert.ifError(
+        (await owner.storage.from("captures").download(recentOrphan)).error,
+      );
+      await read(owner, 200);
+      console.log(
+        "PASS seed protection, expired guest cleanup, Storage retry and upload grace",
+      );
     });
-    assert.equal(cleaned.status, 200);
-    assert.ok((await cleaned.json()).removed >= 1);
-    const kept = await rows(
-      admin.from("items").select("id").in("id", [seeded, expired]),
-    );
-    assert.deepEqual(
-      kept.map((r) => r.id),
-      [seeded],
-    );
-    assert.ok((await owner.storage.from("captures").download(queued)).error);
-    assert.ifError(
-      (await owner.storage.from("captures").download(recentOrphan)).error,
-    );
-    await read(owner, 200);
-    console.log(
-      "PASS seed protection, expired guest cleanup, Storage retry and upload grace",
-    );
     const screenshot = crypto.randomUUID(),
       screenshotPath = visitorId + "/" + screenshot;
     files.push(screenshotPath);
@@ -259,14 +307,12 @@ try {
         .upload(screenshotPath, bytes, { contentType: "image/png" }),
     );
     await rows(
-      visitor
-        .from("items")
-        .insert({
-          id: screenshot,
-          user_id: visitorId,
-          item_type: "image",
-          image_path: screenshotPath,
-        }),
+      visitor.from("items").insert({
+        id: screenshot,
+        user_id: visitorId,
+        item_type: "image",
+        image_path: screenshotPath,
+      }),
     );
     const indexed = await edge("ingest-item", { item_id: screenshot }, visitor);
     assert.equal(indexed.status, 200);
@@ -275,16 +321,42 @@ try {
       visitor.from("items").select("summary").eq("id", screenshot).single(),
     );
     assert.ok(row.summary?.length);
-    console.log("PASS private screenshot ingestion with Vision");
+    const linked = await memory(
+      { user_id: visitorId, item_type: "image", image_path: screenshotPath },
+      visitor,
+    );
+    const erased = await edge(
+      "delete-memory",
+      { item_id: screenshot },
+      visitor,
+    );
+    assert.equal(erased.status, 200);
+    assert.equal(
+      (await edge("read-capture", { item_id: screenshot }, visitor)).status,
+      404,
+    );
+    assert.equal(
+      (await edge("read-capture", { item_id: linked }, visitor)).status,
+      200,
+    );
+    assert.equal(
+      (await edge("delete-memory", { item_id: linked }, visitor)).status,
+      200,
+    );
+    const remaining = await rows(
+      admin.storage.from("captures").list(visitorId, { search: screenshot }),
+    );
+    assert.ok(!remaining.some((file) => file.name === screenshot));
+    console.log(
+      "PASS private screenshot Vision ingestion and shared original removed only after its last reference",
+    );
   }
-  assert.equal(
-    warmed.ok,
-    before,
-    "Previously warmed seed URL must close at cutover",
-  );
+  for (const status of priorStatuses)
+    assert.ok(
+      expectedRaw.includes(status),
+      "Pre-existing capture CDN URL returned HTTP " + status,
+    );
 } finally {
   if (files.length) await rows(admin.storage.from("captures").remove(files));
   if (ids.length) await rows(admin.from("items").delete().in("id", ids));
-  for (const id of [ownerId, visitorId])
-    assert.ifError((await admin.auth.admin.deleteUser(id)).error);
 }

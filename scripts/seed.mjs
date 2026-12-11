@@ -2,6 +2,11 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
 
 const origin = new URL(process.env.VITE_SUPABASE_URL).origin;
+// This utility belongs to the pre-member storage rehearsal, through migration 011.
+if (process.env.ALLOW_LEGACY_SEED !== "1")
+  throw new Error("Legacy fixture loader: use only on a pre-012 test project with ALLOW_LEGACY_SEED=1");
+if (new URL(origin).hostname === "zixoxvfbqdwtlaixzbqu.supabase.co")
+  throw new Error("The legacy fixture loader cannot target production");
 const db = createClient(origin, process.env.VITE_SUPABASE_PUBLISHABLE_KEY);
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!serviceKey)
@@ -41,7 +46,7 @@ db.auth.onAuthStateChange((_event, current) => {
     void writeFile(sessionFile, JSON.stringify(current), { mode: 0o600 });
 });
 const uid = auth.data.user.id;
-const records = JSON.parse(await readFile("src/data/catalog.json", "utf8"));
+const records = JSON.parse(await readFile("scripts/fixtures/catalog.json", "utf8"));
 for (const record of records) {
   const { data: existing, error } = await db
     .from("items")
@@ -70,7 +75,7 @@ for (const record of records) {
       image_path = uid + "/" + record.id + ".png";
       const uploaded = await db.storage
         .from("captures")
-        .upload(image_path, await readFile("public" + record.image_path), {
+        .upload(image_path, await readFile("scripts/fixtures" + record.image_path), {
           contentType: "image/png",
           cacheControl: "0",
         });

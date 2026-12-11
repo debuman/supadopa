@@ -8,7 +8,6 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "seed": "node --env-file=.env.local scripts/seed.mjs",
     "test:search": "node --env-file-if-exists=.env.test.local scripts/test-search.mjs",
     "test:documents": "node --env-file-if-exists=.env.test.local scripts/test-documents.mjs",
     "test:unit": "node --test scripts/hardening.test.mjs",

@@ -1,17 +1,6 @@
-import "./test-target.mjs";
-// Integration suite. All fixture rows are private and removed in finally.
 import assert from "node:assert/strict";
-import { createClient } from "@supabase/supabase-js";
+import { createTestMembers } from "./test-target.mjs";
 
-function client() {
-  return createClient(
-    process.env.VITE_SUPABASE_URL,
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
-}
-const db = client(),
-  other = client();
 const fixtures = [
   [
     "analysis",
@@ -128,16 +117,16 @@ test("unrelated animal", "cat", {}, none);
 test("unknown identifier", "qzxwbyrj", {}, none);
 test("processing rows hidden", "Invisible draft", kw, none);
 test(
-  "other guest cannot search fixtures",
+  "other member cannot search fixtures",
   "vulnerability",
   { other: true },
   none,
 );
 test(
-  "private rows absent on live board",
+  "legacy public search yields no rows",
   "vulnerability",
   { only_public: true },
-  (rows) => assert.ok(!rows.some((r) => [...ids.values()].includes(r.id))),
+  none,
 );
 test("only punctuation", "!!!", {}, none);
 test("fullwidth query normalization", "ＰＨＰ２", kw, first("analysis"));
@@ -233,18 +222,16 @@ test(
   { ...kw, item_type: "url" },
   none,
 );
+await using fixture = await createTestMembers(2);
+const [{ db, id: ownerId }, { db: other }] = fixture.members;
 let passed = 0;
 try {
-  const owner = await db.auth.signInAnonymously(),
-    guest = await other.auth.signInAnonymously();
-  assert.ifError(owner.error);
-  assert.ifError(guest.error);
   for (const [key, title, summary, tags, item_type] of fixtures) {
     const id = crypto.randomUUID();
     ids.set(key, id);
     const { error } = await db.from("items").insert({
       id,
-      user_id: owner.data.user.id,
+      user_id: ownerId,
       title,
       summary,
       tags,
@@ -294,7 +281,7 @@ try {
       item_type,
       summary,
       status: "ready",
-      user_id: owner.data.user.id,
+      user_id: ownerId,
     };
   });
   const legacyId = crypto.randomUUID();
@@ -307,7 +294,7 @@ try {
     tags: ["television", "breaking bed"],
     item_type: "url",
     status: "ready",
-    user_id: owner.data.user.id,
+    user_id: ownerId,
   });
   const extra = await db.from("items").insert(rows, { defaultToNull: false });
   assert.ifError(extra.error);
