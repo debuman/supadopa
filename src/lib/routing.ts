@@ -26,6 +26,10 @@ export function cleanEntryUrl() {
   const url = new URL(window.location.href);
   if (["mine", "live"].includes(url.searchParams.get("board") ?? ""))
     url.searchParams.delete("board");
+  if (url.searchParams.has("token_hash")) {
+    url.searchParams.delete("token_hash");
+    url.searchParams.delete("type");
+  }
   for (const key of ["code", "error", "error_code", "error_description"])
     url.searchParams.delete(key);
   if (url.href !== window.location.href)

@@ -30,6 +30,7 @@ export function useAccount() {
         }
         return;
       }
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") setError("");
       if (event === "PASSWORD_RECOVERY" && next)
         sessionStorage.setItem(recoveryKey, next.user.id);
       if (!next || event === "USER_UPDATED")
@@ -46,7 +47,17 @@ export function useAccount() {
     void (async () => {
       try {
         const init = await db.auth.initialize();
-        if (active && (hasError || init.error))
+        if (!active) return;
+        const type = url.searchParams.get("type");
+        const token_hash = url.searchParams.get("token_hash");
+        let emailError = false;
+        if (token_hash) {
+          if (type === "signup" || type === "email" || type === "recovery") {
+            const verified = await db.auth.verifyOtp({ type, token_hash });
+            emailError = Boolean(verified.error);
+          } else emailError = true;
+        }
+        if (active && (hasError || init.error || emailError))
           setError("This sign-in link could not be used. Please try again.");
         const { data } = await db.auth.getSession();
         if (active && data.session && !data.session.user.is_anonymous)

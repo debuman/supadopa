@@ -26,7 +26,17 @@ export default function App() {
       />
     );
   if (account.session)
-    return <Vault key={account.session.user.id} user={account.session.user} />;
+    return (
+      <>
+        {account.error && (
+          <p className="notice wrap" role="alert">
+            {account.error}
+            <button onClick={() => account.setError("")}>Dismiss</button>
+          </p>
+        )}
+        <Vault key={account.session.user.id} user={account.session.user} />
+      </>
+    );
   return <Visitor error={account.error} />;
 }
 function Visitor({ error }: { error: string }) {
