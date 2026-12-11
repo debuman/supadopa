@@ -832,3 +832,12 @@ footer span:first-child svg {
 .landing footer { width:100%; padding-block:20px; font:12px "Inter Variable",sans-serif }
 .landing footer button { margin-left:18px }
 @media(max-width:750px) { .landing-hero,.features { grid-template-columns:1fr } .features {gap:22px} .preview-card { padding:17px } }
+.providers,.form-links {display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.account-form {display:grid;gap:15px;margin-top:18px}
+.account-form label {display:grid;gap:7px;font-size:13px}
+.account-form input,.account-form textarea {border:1px solid #383838;background:#101010;border-radius:6px;padding:9px 12px;width:100%;min-width:0}
+.account-form .primary {justify-content:center;min-height:38px}
+.password-field {position:relative;display:flex;align-items:center}
+.password-field input {padding-right:44px}
+.password-field button {position:absolute;right:10px}
+.form-links {justify-content:space-between;color:#ade1bd;font-size:13px}
