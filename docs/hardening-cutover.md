@@ -1,4 +1,6 @@
-# Hardening deployment and cutover
+# Historical hardening deployment and cutover
+
+This document describes versions 001–011 and the retired public-board client. For the current member service, follow the [product cutover](product-cutover.md).
 
 Use a dedicated Supabase test project for the rehearsal. Production starts at step 2 **after review**. The Vercel project auto-deploys `main`, so keep the hardening branch off `main` until the new API is available. Use Supabase CLI v3 from the repository root.
 

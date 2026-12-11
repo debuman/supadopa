@@ -1,67 +1,40 @@
 # supadopa
 
-Save links, notes, screenshots and documents in supadopa, then find them with a keyword or a question. [Open the supadopa live board](https://supadopa-app.vercel.app/?board=live).
+Save links, notes, screenshots and documents in one private vault. Find them again with a keyword or a description of what you remember. [Open supadopa](https://supadopa-app.vercel.app/)
 
-## Demo
+## Use the app
 
-1. Open the Live Demo Board. A guest session starts in the background.
-2. Click **Postgres routing**, then move the slider between keyword and semantic search. Each result shows its ranks. Open the routing diagram to explore connected memories.
-3. Paste a screenshot in Quick capture and press Ctrl+Enter (⌘+Enter on macOS). Open the board in a second browser to see the indexing update.
-4. Choose **Share QR** for the audience or **My Vault** for owner-scoped memories. Screenshots and document originals use private Storage after cutover. Their readers authorize each request against the current item visibility.
+Visitors at `/` can search three local example memories. The preview makes no database, Realtime or AI requests. Members return to their own vault at the same URL. Sign in with Google, email and password, or GitHub.
 
-## Run locally
+Paste a link or note, paste a screenshot with Ctrl+V (⌘V on macOS), or attach a file. Ctrl+Enter saves a draft. Supported files are PNG, JPEG, WebP, PDF, TXT, Markdown, CSV, TSV, JSON and LOG, up to 5 MiB each. Open a memory to read the original, edit its title, summary, tags or note text, explore related memories, or confirm deletion.
 
-Use Node 24.12+ and npm. Copy `.env.example` to `.env.local` and set the Supabase URL and publishable key. Run `npm ci` and `npm run dev`. With these settings absent, the app displays a labeled, read-only sample board with local text filtering.
+Smart search combines meaning and words. Keyword mode uses the lexical engine, including prefixes, spelling recovery and tags. Use quoted phrases, `OR`, `-word`, or an exact tag such as `#travel`. Type filters apply before ranking. Document search covers up to 60,000 characters and the first 60 PDF pages, with OCR for up to eight selected pages. PDF downloads preserve the original bytes.
 
-## Backend
+## Development
 
-The SQL migration creates the items table, its row and storage policies, HNSW and GIN indexes, the Realtime publication entry, and both search RPCs. Each Edge Function authenticates the caller and uses the same JWT for database access.
-
-Using Supabase CLI v3 with an authenticated account:
+Use Node 24.12+, npm and Deno 2. Copy `.env.example` to `.env.local` and set the project URL and publishable key. Set `VITE_AUTH_MIN_PASSWORD_LENGTH` to the Auth project's minimum (the repository default is 8). `VITE_SITE_URL` optionally pins the callback origin. With the public project settings omitted, the landing preview still works and sign-in displays an availability message.
 
 ```sh
-supabase link --project-ref <project-ref>
-supabase db push --remote
-supabase functions deploy ingest-item search-items --remote --use-api
-npm run seed
+npm ci
+npm run dev
+npm run lint
+npm run build
+npm run test:unit
+npm run test:edge
 ```
 
-Enable anonymous sign-ins on the hosted project. Configure the GitHub provider with its client ID and secret, the deployed site URL and a production redirect allowlist. Use the project's `/auth/v1/callback` URL for the GitHub OAuth application.
+## Architecture
 
-Configure `GEMINI_API_KEY` or `OPENAI_API_KEY` as an Edge Function secret. The deployed project uses `GEMINI_MODEL=gemini-3.5-flash-lite`. The database stores `vector(384)`. Both Supabase `gte-small` and OpenAI `text-embedding-3-small` must return 384 dimensions. Stored items and incoming queries must use the same provider and model before semantic search is served. To switch embedding models, set `EMBEDDING_PROVIDER=openai`, supply an OpenAI key, and re-embed the corpus before serving queries with the new model.
+- PostgreSQL owns the content and search index. `hybrid_search` combines English full-text search, lexical recovery, and cosine-ranked HNSW candidates with reciprocal rank fusion. `find_related_items` runs under the caller's RLS. Default requests from the search function use private scope.
+- The SQL column is `vector(384)`. Both Supabase `gte-small` and OpenAI `text-embedding-3-small` must output **384 dimensions**. To switch, set `EMBEDDING_PROVIDER=openai`, configure a server-side `OPENAI_API_KEY`, and re-embed existing rows with that same provider/model before serving semantic queries. Equal dimensions alone do not align model spaces.
+- New member rows are private. Migration 012 converts existing members' public rows in place and restricts item CRUD to the owner with a member JWT. Realtime sends an ID and status on an authorized private `vault:<user-id>` channel. Screenshots and documents live in private buckets. Their Edge readers check the item under the caller's JWT before reading bytes with server credentials.
+- Configure `GEMINI_API_KEY` or `OPENAI_API_KEY` as an Edge secret for descriptions and OCR. Ingestion acquires a ten-minute processing lease. The user and salted ingress IP have UTC minute/day allowances of 24/100 and 60/300 attempts. Vision is metered separately at 8/32 and 24/96 units. Keep `INGEST_IP_SALT` server-only. Configure `INGEST_IP_HEADER` only for a header overwritten by the trusted gateway. HTTP 429 includes `Retry-After`.
+- Owner edits invalidate the stored vector and search context in the same transaction. The normal metered worker re-embeds the edited text, preserving edits and original bytes. An interrupted update can be retried in the detail view. A version check prevents a stale editor from overwriting another save.
+- Deletion removes the row and reserves its last unreferenced attachment for deletion in one transaction. The Edge Function deletes the object through the Storage API. The scheduled cleanup worker retries failed deletions, sweeps orphan uploads after 30 minutes, and expires non-seeded legacy guest items after 30 days. Each cleanup batch handles up to 50 items and 50 files.
+- The optional `backfill-search-context` endpoint requires its own maintenance token. After the final empty batch, delete the deployed function with `supabase functions delete backfill-search-context --remote="$REF"`, then remove `CONTEXT_BACKFILL_TOKEN`.
 
-Set the target project’s server-only `SUPABASE_SERVICE_ROLE_KEY` in the seed process. The seed command protects the catalog rows from guest cleanup, uploads two original diagrams and indexes twelve curated memories using the same embedding helper as visitor captures. It saves a guest session under the project hostname in the ignored `.seed-session/` directory so interrupted runs can resume.
+## Staging and release
 
-## Deploy
+`npm run test:search` and `npm run test:documents` use two disposable **email/password members** created and removed with the staging Admin API. Both work with anonymous sign-ins disabled. The separate guest-denial regressions exercise a real legacy guest credential. Test clients reject the production hostname. Server-only credentials belong in the ignored test environment, outside the frontend.
 
-The Vercel project is `supadopa`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in its production environment. Run `npm run lint`, `npm run build` and `vercel deploy --prod`.
-
-## Searching the vault
-
-Keyword and Hybrid modes search titles, tags, source addresses, and indexed text. Try a partial title such as `php2 vul`, a misspelled word such as `vulnerabilty`, an exact tag such as `#architecture`, or a source hostname. Word-prefix and spelling recovery use titles, tags and URLs. Searchable screenshot text participates in full-text retrieval.
-
-Use double quotes for ordered phrases, `-word` for exclusions, and `OR` for alternatives. These constraints also apply to semantic candidates. Use the Links, Notes and Images tabs to filter before ranking. The keyword endpoint of the slider skips query embedding.
-
-Run `npm run test:search` with a disposable project URL and publishable key in `.env.test.local`. It exercises the deployed search and ingestion functions with two fresh anonymous sessions, creates private fixtures, and removes the fixture rows on exit. The checks cover retrieval, false positives, rank evidence, top-24 filtering, and cross-vault isolation.
-
-Characters, works and landmarks with clear identifying evidence receive searchable context alongside their original captions. For recognized screen works this can include canonical title, medium, production country and genres. In supadopa, you can describe what you remember in your own words, such as “Help me find an American TV show I watched.” The UI shows the interpreted search subject and context behind matching cards. Quotes, explicit tags, OR and exclusions keep their usual search syntax. The stored television tag also matches `tv` without an AI call.
-
-For a context index upgrade, deploy the migrations and Edge Functions. The maintenance-only `backfill-search-context` function takes a POST with `x-maintenance-token` matching the server-side `CONTEXT_BACKFILL_TOKEN`. After the final batch returns `empty: true`, delete the deployed function with `supabase functions delete backfill-search-context`, then remove `CONTEXT_BACKFILL_TOKEN` from the project secrets. It works in bounded batches and returns counts only.
-
-## Document capture
-
-Choose **Attach file** or drop a PDF, TXT, Markdown, CSV, TSV, JSON, or LOG file into Quick capture. Each file may be up to 5 MiB. Text files support UTF-8 and BOM-marked UTF-16. supadopa indexes embedded PDF text and uses the configured vision provider for pages without a text layer. Unlock encrypted PDFs first.
-
-The **Documents** tab filters search results. A document keeps its original filename as its title. Open a card to read the extracted text or download the original bytes. Original documents use a private Storage bucket. Other visitors can read an original only while its matching memory is public.
-
-The search index covers up to 60,000 document characters, the first 60 PDF pages, and up to eight pages requiring OCR. The detail view reports partial indexing. Run `npm run test:documents` to exercise extraction, keyword search, downloads, error handling and Storage permissions on temporary files. Set `TEST_SCAN_PDF` to an image-only PDF containing the word “blueprint” to include an OCR check.
-
-## Ingestion and guest retention
-
-Each indexing attempt acquires a ten-minute item lease before paid work. PostgreSQL reserves UTC minute/day budgets for the user (24/100 attempts), ingress IP (60/300) and all public-board visitors combined (20/160). Vision has separate minute/day budgets of 8/32, 24/96 and 12/48 units respectively. A screenshot costs one vision unit. PDF OCR costs one unit per selected page and sends at most eight copied pages. A rejected reservation returns HTTP 429 and a Retry-After value in seconds.
-
-Set a random server-only `INGEST_IP_SALT`. Configure `INGEST_IP_HEADER=cf-connecting-ip` only behind a gateway that overwrites that header, or `x-forwarded-for` when the last trusted hop appends the validated client address. Unconfigured or unavailable addresses share a single conservative bucket. The ledger stores salted IP digests.
-
-The scheduled `cleanup-guests` function expires up to 50 non-seeded items older than 30 days belonging to currently anonymous users per call. It removes up to 50 unreferenced attachments via the Storage API after a 30-minute upload grace period. It retries unfinished Storage batches on lease expiry. Set a separate `GUEST_CLEANUP_TOKEN` and enable scheduling after marking the catalog seeds.
-
-Follow the [deployment and private-storage cutover runbook](docs/hardening-cutover.md) to rehearse on a test project, deploy the authenticated reader first, verify CDN revocation, and schedule guest cleanup.
+Use the [member-service cutover runbook](docs/product-cutover.md) for exact commands, auth and SMTP setup, staging regressions, production verification and the final anonymous sign-in lock-down. The [previous storage hardening runbook](docs/hardening-cutover.md) records the earlier public-to-private bucket cutover.
