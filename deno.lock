@@ -2,6 +2,7 @@
   "version": "5",
   "specifiers": {
     "jsr:@std/encoding@1": "1.0.11",
+    "npm:@electric-sql/pglite@0.6.3": "0.6.3",
     "npm:@fontsource-variable/inter@^5.3.1": "5.3.1",
     "npm:@fontsource/ibm-plex-mono@^5.3.2": "5.3.2",
     "npm:@supabase/supabase-js@2.120.0": "2.120.0",
@@ -14,6 +15,7 @@
     "npm:lucide-react@^1.89.0": "1.89.0_@types+react@19.3.3_react@19.3.1",
     "npm:oxlint@^1.94.0": "1.97.0",
     "npm:pdf-lib@1.17.1": "1.17.1",
+    "npm:playwright@1.65.2": "1.65.2",
     "npm:qrcode.react@^4.2.0": "4.2.0_react@19.3.1",
     "npm:react-dom@^19.3.1": "19.3.1_react@19.3.1",
     "npm:react@^19.3.1": "19.3.1",
@@ -28,6 +30,9 @@
     }
   },
   "npm": {
+    "@electric-sql/pglite@0.6.3": {
+      "integrity": "sha512-iTCYXXUbH81ZxLZ2A79/pOSpVfPlP2lzxmWSCKTfvI6C6MoXuouHPl/PJwSPbvdq9YzJX+Vqp0SmsmykrUAYOQ=="
+    },
     "@fontsource-variable/inter@5.3.1": {
       "integrity": "sha512-McJ04rv2/XRd98ijTMKdCTKTDn3DLEiKQ3ZwZ2/DZ+SZPLDVyBkmECYEOV322SwIljiiUzis+IZ6NxZ7+bUPQQ=="
     },
@@ -701,6 +706,17 @@
     "picomatch@4.0.7": {
       "integrity": "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="
     },
+    "playwright-core@1.65.2": {
+      "integrity": "sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==",
+      "bin": true
+    },
+    "playwright@1.65.2": {
+      "integrity": "sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==",
+      "dependencies": [
+        "playwright-core"
+      ],
+      "bin": true
+    },
     "postcss@8.5.34": {
       "integrity": "sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==",
       "dependencies": [
@@ -841,6 +857,7 @@
         "npm:@vitejs/plugin-react@^6.3.0",
         "npm:lucide-react@^1.89.0",
         "npm:oxlint@^1.94.0",
+        "npm:playwright@1.65.2",
         "npm:qrcode.react@^4.2.0",
         "npm:react-dom@^19.3.1",
         "npm:react@^19.3.1",

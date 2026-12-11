@@ -1,3 +1,4 @@
+import "./test-target.mjs";
 // Exercise the deployed functions with disposable documents, using user credentials.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";

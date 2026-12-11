@@ -42,7 +42,7 @@ Keyword and Hybrid modes search titles, tags, source addresses, and indexed text
 
 Use double quotes for ordered phrases, `-word` for exclusions, and `OR` for alternatives. These constraints also apply to semantic candidates. Use the Links, Notes and Images tabs to filter before ranking. The keyword endpoint of the slider skips query embedding.
 
-Run `npm run test:search` with a configured Supabase URL and publishable key. It exercises the deployed search and ingestion functions with two fresh anonymous sessions, creates private fixtures, and removes the fixture rows on exit. The checks cover retrieval, false positives, rank evidence, top-24 filtering, and cross-vault isolation.
+Run `npm run test:search` with a disposable project URL and publishable key in `.env.test.local`. It exercises the deployed search and ingestion functions with two fresh anonymous sessions, creates private fixtures, and removes the fixture rows on exit. The checks cover retrieval, false positives, rank evidence, top-24 filtering, and cross-vault isolation.
 
 Characters, works and landmarks with clear identifying evidence receive searchable context alongside their original captions. For recognized screen works this can include canonical title, medium, production country and genres. In supadopa, you can describe what you remember in your own words, such as “Help me find an American TV show I watched.” The UI shows the interpreted search subject and context behind matching cards. Quotes, explicit tags, OR and exclusions keep their usual search syntax. The stored television tag also matches `tv` without an AI call.
 
@@ -63,3 +63,5 @@ Each indexing attempt acquires a ten-minute item lease before paid work. Postgre
 Set a random server-only `INGEST_IP_SALT`. Configure `INGEST_IP_HEADER=cf-connecting-ip` only behind a gateway that overwrites that header, or `x-forwarded-for` when the last trusted hop appends the validated client address. Unconfigured or unavailable addresses share a single conservative bucket. The ledger stores salted IP digests.
 
 The scheduled `cleanup-guests` function expires up to 50 non-seeded items older than 30 days belonging to currently anonymous users per call. It removes up to 50 unreferenced attachments via the Storage API after a 30-minute upload grace period. It retries unfinished Storage batches on lease expiry. Set a separate `GUEST_CLEANUP_TOKEN` and enable scheduling after marking the catalog seeds.
+
+Follow the [deployment and private-storage cutover runbook](docs/hardening-cutover.md) to rehearse on a test project, deploy the authenticated reader first, verify CDN revocation, and schedule guest cleanup.

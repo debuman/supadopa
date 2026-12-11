@@ -1,3 +1,4 @@
+import "./test-target.mjs";
 // Integration suite. All fixture rows are private and removed in finally.
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
