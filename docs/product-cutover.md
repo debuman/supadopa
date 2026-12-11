@@ -31,16 +31,18 @@ npm run test:documents
 npm run test:members
 npm run test:hardening
 npx playwright install chromium
-npm run dev -- --mode test --host 127.0.0.1 --port 5188 --strictPort
+npm run dev -- --mode test --host 127.0.0.1 --port 5188 --strictPort --bypass-lock
 # In a second terminal
 npm run test:board
 ```
+
+Set `TEST_SIGNUP_MAILBOX` to an owned staging mailbox that accepts plus aliases to exercise the signup and reset send requests. Read the delivered messages in that mailbox to verify delivery. The automated callback checks also use real single-use credentials minted by the staging Admin API. OAuth provider consent is a separate manual check.
 
 Set `TEST_SCAN_PDF` to an image-only fixture PDF containing “blueprint” to exercise real provider OCR. Search and document suites need email/password enabled and create confirmed temporary members using the Admin API. Owner and second-user reads use normal member JWTs. Only the staging service role can change legacy public flags; both flag states must deny other members. Protect production from these data-writing suites.
 
 The member-denial and browser regressions use a legacy disposable guest session. On an isolated staging project, the tests can create a guest when anonymous signups are enabled. To rehearse with anonymous signups disabled, retain a staging guest session JSON in an owner-readable file **before** disabling them and set `TEST_LEGACY_SESSION_FILE` to it. Use a dedicated guest for this purpose. Access to rows, files, Realtime, and member Edge endpoints is rejected even if the credential still exists.
 
-For an upgrade, probe the **exact** formerly public screenshot URLs, including previously cached URLs, from the same client/region. Fresh file IDs and cache-busting query strings exercise different cache entries. Record all responses; verify the original public paths deny access while the owner reader still works. Keep unresolved cached URLs visible in the release review.
+For an upgrade, probe the **exact** formerly public screenshot URLs, including previously cached URLs, from the same client/region. Fresh file IDs and cache-busting query strings exercise different cache entries. Record all responses; verify the original public paths deny access while the owner reader still works. If an original URL still returns HTTP 200, capture the time, CDN location and cache status. Request a Storage CDN purge; if the project denies it, request invalidation through Supabase support. Retest the same URL. A private bucket setting or a successful authenticated reader check alone cannot attest to revocation of an old cached response.
 
 ## 3. Production cutover
 
